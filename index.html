@@ -1,0 +1,3135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>겨울잠 (Winter Sleep)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DungGeunMo&family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #070b14;
+      font-family: 'DungGeunMo', monospace;
+      color: #f1f5f9;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* SANABI (산나비) 스타일 사이버/네온 포인트 UI */
+    .sanabi-panel {
+      background: rgba(9, 14, 26, 0.94);
+      border: 2px solid #22d3ee;
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.3), inset 0 0 14px rgba(34, 211, 238, 0.14);
+      position: relative;
+      backdrop-filter: blur(5px);
+    }
+    .sanabi-panel::before, .sanabi-panel::after {
+      content: '';
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-color: #f43f5e;
+      border-style: solid;
+      pointer-events: none;
+    }
+    .sanabi-panel::before {
+      top: -2px;
+      left: -2px;
+      border-width: 2px 0 0 2px;
+    }
+    .sanabi-panel::after {
+      bottom: -2px;
+      right: -2px;
+      border-width: 0 2px 2px 0;
+    }
+
+    .sanabi-warm {
+      background: rgba(20, 14, 26, 0.95);
+      border: 2px solid #fbbf24;
+      box-shadow: 0 0 26px rgba(251, 191, 36, 0.35), inset 0 0 16px rgba(244, 63, 94, 0.15);
+      position: relative;
+    }
+    .sanabi-warm::before, .sanabi-warm::after {
+      content: '';
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-color: #22d3ee;
+      border-style: solid;
+      pointer-events: none;
+    }
+    .sanabi-warm::before {
+      top: -2px;
+      right: -2px;
+      border-width: 2px 2px 0 0;
+    }
+    .sanabi-warm::after {
+      bottom: -2px;
+      left: -2px;
+      border-width: 0 0 2px 2px;
+    }
+
+    .sanabi-btn {
+      background: linear-gradient(180deg, rgba(22, 33, 54, 0.97) 0%, rgba(11, 18, 32, 0.99) 100%);
+      border: 2px solid #22d3ee;
+      box-shadow: 0 3px 0 #0891b2, 0 0 12px rgba(34, 211, 238, 0.3);
+      transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.15s ease;
+      cursor: pointer;
+    }
+    .sanabi-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 0 0 #0891b2;
+      background: rgba(34, 211, 238, 0.25);
+    }
+
+    .sanabi-btn-warm {
+      background: linear-gradient(180deg, rgba(136, 19, 55, 0.94) 0%, rgba(76, 5, 25, 0.98) 100%);
+      border: 2px solid #fbbf24;
+      box-shadow: 0 4px 0 #b45309, 0 0 18px rgba(251, 191, 36, 0.4);
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+      cursor: pointer;
+    }
+    .sanabi-btn-warm:active {
+      transform: translateY(4px);
+      box-shadow: 0 0 0 #b45309;
+    }
+
+    .scanlines {
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 0, 0, 0.22) 50%
+      );
+      background-size: 100% 4px;
+      pointer-events: none;
+    }
+
+    .emotional-serif {
+      font-family: 'Gowun Batang', 'DungGeunMo', serif;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translateY(14px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .animate-float-up {
+      animation: floatUp 0.45s ease-out forwards;
+    }
+
+    @keyframes countPop {
+      0% { transform: scale(1.6); opacity: 0.2; }
+      40% { transform: scale(0.95); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-count-pop {
+      animation: countPop 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+  <!-- 메인 게임 캔버스 -->
+  <canvas id="gameCanvas" class="z-0"></canvas>
+
+  <!-- 레트로 스캔라인 오버레이 -->
+  <div class="scanlines fixed inset-0 z-10 pointer-events-none"></div>
+
+  <!-- 상단 SANABI 스타일 HUD -->
+  <div id="hudLayer" class="hidden fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex justify-between items-start pointer-events-none">
+    <!-- 좌측: 챕터 & 현재 목표 -->
+    <div class="sanabi-panel px-3 py-2 sm:px-4 sm:py-2.5 rounded-sm max-w-[56%] sm:max-w-md pointer-events-auto">
+      <div class="flex items-center gap-2 text-[11px] sm:text-xs text-cyan-300 tracking-wider">
+        <span class="inline-block w-2 h-2 bg-rose-500 animate-ping"></span>
+        <span id="chapterTag">CHAPTER 01 // 집 안</span>
+      </div>
+      <div id="questText" class="text-xs sm:text-sm md:text-base text-slate-100 mt-0.5 leading-snug">
+        고양이의 흔적들을 살펴보자 (캣타워, 밥그릇, 장난감)
+      </div>
+    </div>
+
+    <!-- 우측: 츄르 보유량 & BGM 설정 & 효과음 토글 -->
+    <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <div class="sanabi-panel px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-sm flex items-center gap-1.5 sm:gap-2">
+        <svg class="w-5 h-5 sm:w-6 sm:h-6 shrink-0" viewBox="0 0 16 16" fill="none">
+          <rect x="2" y="5" width="10" height="6" rx="1" fill="#fb923c"/>
+          <rect x="3" y="6" width="8" height="4" fill="#fed7aa"/>
+          <rect x="12" y="6" width="2" height="4" fill="#f97316"/>
+          <rect x="4" y="7" width="4" height="2" fill="#ea580c"/>
+        </svg>
+        <div class="leading-tight">
+          <div class="text-[10px] sm:text-xs text-amber-300">CHURU</div>
+          <div id="churuCountText" class="text-xs sm:text-base font-bold text-white">x 2</div>
+        </div>
+      </div>
+
+      <button id="openBgmModalBtn" type="button" class="sanabi-btn px-2 py-2 sm:px-2.5 sm:py-2.5 rounded-sm text-xs sm:text-sm text-amber-300" title="BGM 트랙 관리 및 MP3 업로드">
+        🎵
+      </button>
+
+      <button id="soundToggleBtn" type="button" class="sanabi-btn px-2 py-2 sm:px-2.5 sm:py-2.5 rounded-sm text-xs sm:text-sm text-cyan-300" title="사운드 켜기/끄기">
+        🔊
+      </button>
+    </div>
+  </div>
+
+  <!-- BGM 트랙 설정 & 개별 MP3 업로더 모달 -->
+  <div id="bgmModal" class="hidden fixed inset-0 z-[70] bg-slate-950/85 flex items-center justify-center p-4">
+    <div class="sanabi-panel w-full max-w-md p-5 sm:p-6 rounded-sm animate-float-up">
+      <div class="flex items-center justify-between border-b border-cyan-500/40 pb-2.5 mb-3">
+        <div>
+          <div class="text-[11px] text-rose-400 tracking-widest">AUDIO SYSTEM // BGM MATRIX</div>
+          <h3 class="text-lg sm:text-xl font-bold text-white">장면별 배경음(BGM) 설정</h3>
+        </div>
+        <button id="closeBgmModalBtn" type="button" class="sanabi-btn px-2.5 py-1 text-sm text-cyan-300 rounded-sm">✕</button>
+      </div>
+      <p class="text-xs text-slate-300 mb-3 leading-relaxed">
+        기본 BGM과 각 미니게임별 전용 BGM이 자동 전환됩니다. 보유하신 MP3 파일로 각 트랙을 교체할 수도 있습니다.
+      </p>
+      <div class="space-y-2 max-h-72 overflow-y-auto pr-1 text-xs sm:text-sm">
+        <div class="bg-slate-900/90 border border-slate-700 p-2 rounded-sm flex items-center justify-between gap-2">
+          <div>
+            <div class="text-cyan-300 font-bold">기본 BGM (스토리/탐험)</div>
+            <div id="bgmStatus_BASIC" class="text-[11px] text-amber-300">내장 선율 (서정적 피아노 & 플루트)</div>
+          </div>
+          <label class="sanabi-btn px-2.5 py-1.5 text-xs text-white rounded-sm cursor-pointer shrink-0">
+            MP3 선택
+            <input type="file" accept="audio/*" data-track="BASIC" class="bgm-file-input hidden" />
+          </label>
+        </div>
+        <div class="bg-slate-900/90 border border-slate-700 p-2 rounded-sm flex items-center justify-between gap-2">
+          <div>
+            <div class="text-cyan-300 font-bold">미니게임 1 · 현관문 밀어 열기 BGM</div>
+            <div id="bgmStatus_MG_DOOR" class="text-[11px] text-amber-300">내장 선율 (E장조 신스 팡파레 & 베이스)</div>
+          </div>
+          <label class="sanabi-btn px-2.5 py-1.5 text-xs text-white rounded-sm cursor-pointer shrink-0">
+            MP3 선택
+            <input type="file" accept="audio/*" data-track="MG_DOOR" class="bgm-file-input hidden" />
+          </label>
+        </div>
+        <div class="bg-slate-900/90 border border-slate-700 p-2 rounded-sm flex items-center justify-between gap-2">
+          <div>
+            <div class="text-sky-300 font-bold">미니게임 2 · 빙판길 균형 잡기 BGM</div>
+            <div id="bgmStatus_MG_SLIP" class="text-[11px] text-amber-300">내장 선율 (얼음 결정 아르페지오)</div>
+          </div>
+          <label class="sanabi-btn px-2.5 py-1.5 text-xs text-white rounded-sm cursor-pointer shrink-0">
+            MP3 선택
+            <input type="file" accept="audio/*" data-track="MG_SLIP" class="bgm-file-input hidden" />
+          </label>
+        </div>
+        <div class="bg-slate-900/90 border border-slate-700 p-2 rounded-sm flex items-center justify-between gap-2">
+          <div>
+            <div class="text-amber-300 font-bold">미니게임 3 · 할퀴기 피하기 BGM</div>
+            <div id="bgmStatus_MG_SCRATCH" class="text-[11px] text-amber-300">내장 선율 (긴장감 왈츠 스텝)</div>
+          </div>
+          <label class="sanabi-btn px-2.5 py-1.5 text-xs text-white rounded-sm cursor-pointer shrink-0">
+            MP3 선택
+            <input type="file" accept="audio/*" data-track="MG_SCRATCH" class="bgm-file-input hidden" />
+          </label>
+        </div>
+        <div class="bg-slate-900/90 border border-slate-700 p-2 rounded-sm flex items-center justify-between gap-2">
+          <div>
+            <div class="text-rose-400 font-bold">미니게임 4 · 강아지 추격전 BGM</div>
+            <div id="bgmStatus_MG_DOGS" class="text-[11px] text-amber-300">내장 선율 (박진감 질주 리듬)</div>
+          </div>
+          <label class="sanabi-btn px-2.5 py-1.5 text-xs text-white rounded-sm cursor-pointer shrink-0">
+            MP3 선택
+            <input type="file" accept="audio/*" data-track="MG_DOGS" class="bgm-file-input hidden" />
+          </label>
+        </div>
+        <div class="bg-slate-900/90 border border-slate-700 p-2 rounded-sm flex items-center justify-between gap-2">
+          <div>
+            <div class="text-amber-300 font-bold">엔딩 BGM</div>
+            <div id="bgmStatus_ENDING" class="text-[11px] text-amber-300">내장 선율 (감동적인 피아노 아르페지오)</div>
+          </div>
+          <label class="sanabi-btn px-2.5 py-1.5 text-xs text-white rounded-sm cursor-pointer shrink-0">
+            MP3 선택
+            <input type="file" accept="audio/*" data-track="ENDING" class="bgm-file-input hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 알림 토스트 배너 -->
+  <div id="toastBanner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[80] sanabi-warm px-5 py-3 rounded-sm text-center max-w-[90vw] shadow-2xl pointer-events-none">
+    <div id="toastTitle" class="text-xs text-amber-300 tracking-widest mb-1">SYSTEM NOTICE</div>
+    <div id="toastMessage" class="text-sm sm:text-base text-amber-50">츄르를 획득했습니다!</div>
+  </div>
+
+  <!-- 타이틀 화면 오버레이 (z-50) -->
+  <div id="titleScreen" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-slate-950/78 pointer-events-auto overflow-y-auto">
+    <div class="sanabi-panel px-5 py-5 sm:px-8 sm:py-7 rounded-sm max-w-lg w-full text-center animate-float-up pointer-events-auto my-auto">
+      <div class="text-xs sm:text-sm text-cyan-300 tracking-[0.28em] mb-1">WINTER SLEEP // PIXEL STORY</div>
+      <h1 class="text-4xl sm:text-5xl font-bold text-white tracking-widest mb-1.5 drop-shadow-[0_0_16px_rgba(34,211,238,0.65)]">
+        겨 울 잠
+      </h1>
+      <p class="text-xs sm:text-sm text-amber-200/95 mb-3.5 leading-relaxed">
+        눈 내리는 겨울날, 삼색 고양이가 되어 떠나는 따뜻하고 애틋한 재회의 이야기
+      </p>
+
+      <!-- 주인공(플레이어) 이름 입력창 -->
+      <div class="bg-slate-900/95 border-2 border-amber-400/80 p-2.5 sm:p-3 rounded-sm mb-3 text-left">
+        <label for="playerNameInput" class="block text-xs text-amber-300 tracking-wider mb-1">
+          ▶ 주인공(플레이어) 이름 입력
+        </label>
+        <input
+          id="playerNameInput"
+          type="text"
+          maxlength="10"
+          placeholder="예: 홍길동"
+          autocomplete="off"
+          class="w-full bg-slate-950 border border-cyan-400/80 focus:border-amber-300 focus:outline-none px-3 py-1.5 text-base text-white rounded-sm placeholder:text-slate-500"
+        />
+      </div>
+
+      <!-- 주인공 성별 선택창 -->
+      <div class="bg-slate-900/95 border-2 border-cyan-400/70 p-2.5 sm:p-3 rounded-sm mb-3.5 text-left">
+        <div class="block text-xs text-cyan-300 tracking-wider mb-1.5">
+          ▶ 주인공 성별 선택
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            id="genderFemaleBtn"
+            type="button"
+            data-gender="female"
+            class="gender-select-btn py-1.5 px-3 rounded-sm border-2 border-amber-400 bg-amber-500/20 text-amber-200 font-bold text-sm transition"
+          >
+            ♀ 여자 주인공
+          </button>
+          <button
+            id="genderMaleBtn"
+            type="button"
+            data-gender="male"
+            class="gender-select-btn py-1.5 px-3 rounded-sm border-2 border-slate-700 bg-slate-950 text-slate-300 font-bold text-sm transition"
+          >
+            ♂ 남자 주인공
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-slate-950/90 border border-slate-700/80 p-2.5 sm:p-3 rounded-sm text-left text-xs text-slate-300 space-y-1 mb-4">
+        <div class="text-cyan-300 font-bold mb-0.5">[ 조작 안내 ]</div>
+        <div>• <span class="text-amber-300">이동</span> : PC <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-600 rounded text-[11px]">A</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-600 rounded text-[11px]">D</kbd> / 방향키, 모바일 우측 하단 <span class="text-cyan-300">◀ ▶</span></div>
+        <div>• <span class="text-amber-300">상호작용</span> : PC <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-600 rounded text-[11px]">E</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-600 rounded text-[11px]">Space</kbd>, 모바일 물체 직접 터치</div>
+        <div>• <span class="text-amber-300">미니게임</span> : 3초 카운트다운 후 연타 / 균형 잡기 / 할퀴기 회피</div>
+      </div>
+
+      <div class="space-y-2.5">
+        <button
+          id="startGameBtn"
+          type="button"
+          class="sanabi-btn-warm w-full py-3 text-base sm:text-lg font-bold text-amber-200 tracking-widest rounded-sm active:scale-95 touch-manipulation"
+        >
+          ▶ 이야기의 문 열기
+        </button>
+
+        <!-- 엔딩 해금 시 나타나는 미니게임 타임어택 버튼 -->
+        <button
+          id="openTimeAttackBtn"
+          type="button"
+          class="hidden sanabi-btn w-full py-2.5 text-sm sm:text-base font-bold text-cyan-200 tracking-wider rounded-sm active:scale-95 touch-manipulation"
+        >
+          ⏱ 미니게임 모드 (타임어택)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 미니게임 타임어택 & 최단 기록 모달 -->
+  <div id="timeAttackModal" class="hidden fixed inset-0 z-50 bg-slate-950/88 flex items-center justify-center p-4">
+    <div class="sanabi-panel w-full max-w-lg p-5 sm:p-6 rounded-sm animate-float-up">
+      <div class="flex items-center justify-between border-b border-cyan-500/40 pb-2.5 mb-3">
+        <div>
+          <div class="text-[11px] text-amber-300 tracking-widest">TIME ATTACK // RECORD ARCHIVE</div>
+          <h3 class="text-lg sm:text-xl font-bold text-white">미니게임 모드 (타임어택 & 기록)</h3>
+        </div>
+        <button id="closeTimeAttackBtn" type="button" class="sanabi-btn px-2.5 py-1 text-sm text-cyan-300 rounded-sm">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-300 mb-3 leading-relaxed">
+        3초 카운트다운이 끝난 직후부터 클리어 순간까지의 <span class="text-amber-300 font-bold">최단 기록(bestTimes)</span>이 저장됩니다.
+      </p>
+
+      <div id="timeAttackList" class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+        <!-- JS로 4종 미니게임 카드 렌더링 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- SANABI 스타일 하단 대화창 -->
+  <div id="dialogueBox" class="hidden fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-3xl sanabi-panel p-3.5 sm:p-5 rounded-sm cursor-pointer">
+    <div class="flex items-start gap-3 sm:gap-4">
+      <div class="shrink-0 w-16 h-16 sm:w-20 sm:h-20 bg-slate-950 border-2 border-cyan-400/80 rounded-sm overflow-hidden flex items-center justify-center">
+        <canvas id="portraitCanvas" width="64" height="64" class="w-full h-full"></canvas>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between mb-1">
+          <span id="speakerName" class="text-sm sm:text-base font-bold text-amber-300 tracking-wide">홍길동</span>
+          <span class="text-[10px] sm:text-xs text-cyan-300">터치 / E / Space ▶</span>
+        </div>
+        <p id="dialogueText" class="text-sm sm:text-base md:text-lg text-slate-100 leading-relaxed break-keep min-h-[3.2rem] sm:min-h-[3.6rem]">
+          ...
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모바일 / 터치 전용 우측 하단 좌우 이동 버튼 -->
+  <div id="mobileControls" class="hidden fixed bottom-4 right-4 z-30 flex items-end gap-2.5">
+    <button id="mobileInteractBtn" type="button" class="hidden sanabi-btn-warm w-14 h-14 sm:w-16 sm:h-16 rounded-sm flex flex-col items-center justify-center text-amber-200 active:scale-95 touch-manipulation">
+      <span class="text-lg leading-none">🐾</span>
+      <span class="text-[11px] mt-1 font-bold">살피기</span>
+    </button>
+    <button id="btnLeft" type="button" class="sanabi-btn w-14 h-14 sm:w-16 sm:h-16 rounded-sm flex items-center justify-center text-xl sm:text-2xl font-bold text-cyan-300 touch-manipulation" aria-label="왼쪽 이동">
+      ◀
+    </button>
+    <button id="btnRight" type="button" class="sanabi-btn w-14 h-14 sm:w-16 sm:h-16 rounded-sm flex items-center justify-center text-xl sm:text-2xl font-bold text-cyan-300 touch-manipulation" aria-label="오른쪽 이동">
+      ▶
+    </button>
+  </div>
+
+  <!-- 게임 화면 안의 또다른 창: 4종 미니게임 팝업 모달 (z-[60]으로 타임어택/오버레이 위 최상위 보장) -->
+  <div id="minigameModal" class="hidden fixed inset-0 z-[60] bg-slate-950/88 flex items-center justify-center p-4 pointer-events-auto">
+    <div id="minigameTouchArea" class="sanabi-panel w-full max-w-md p-5 sm:p-6 rounded-sm text-center cursor-pointer transition-transform touch-manipulation pointer-events-auto">
+      <div class="flex items-center justify-between border-b border-cyan-500/40 pb-2 mb-3">
+        <span id="mgTag" class="text-xs text-cyan-300 tracking-widest">MINI-GAME // 01</span>
+        <div class="flex items-center gap-2">
+          <span id="mgElapsedText" class="text-xs font-bold text-cyan-200">기록: 0.00초</span>
+          <span id="mgTimerText" class="text-sm font-bold text-amber-300">남은 시간: 6.2초</span>
+        </div>
+      </div>
+
+      <h2 id="mgTitle" class="text-xl sm:text-2xl font-bold text-white mb-1">현관문 밀어 열기</h2>
+      <p id="mgDesc" class="text-xs sm:text-sm text-slate-300 mb-3">
+        작은 고양이의 힘으로 무거운 문을 열어야 해!
+      </p>
+
+      <!-- 미니게임 전용 픽셀 애니메이션 캔버스 + 3초 카운트다운 오버레이 -->
+      <div class="w-full h-36 sm:h-40 bg-slate-950 border-2 border-slate-700 rounded-sm overflow-hidden mb-3 relative">
+        <canvas id="minigameCanvas" width="360" height="150" class="w-full h-full"></canvas>
+        <div id="mgCountdownOverlay" class="hidden absolute inset-0 bg-slate-950/75 flex flex-col items-center justify-center z-10">
+          <div class="text-xs text-cyan-300 tracking-widest mb-1">GET READY</div>
+          <div id="mgCountdownNum" class="text-5xl sm:text-6xl font-bold text-amber-300 drop-shadow-[0_0_16px_rgba(251,191,36,0.85)]">3</div>
+        </div>
+      </div>
+
+      <!-- 진행 게이지 바 -->
+      <div class="w-full h-6 bg-slate-900 border-2 border-cyan-500/70 rounded-sm overflow-hidden p-0.5 mb-3">
+        <div id="mgProgressBar" class="h-full bg-gradient-to-r from-cyan-400 via-sky-300 to-amber-300 transition-all duration-75" style="width: 15%;"></div>
+      </div>
+
+      <!-- 연타형 미니게임 안내 (DOOR / DOGS) -->
+      <div id="mgMashHint" class="py-2.5 px-3 bg-amber-500/15 border border-amber-400/60 rounded-sm text-amber-200 text-sm sm:text-base font-bold animate-pulse">
+        👆 창 화면을 빠르게 연타! (PC: 스페이스바 연타)
+      </div>
+
+      <!-- 방향/회피형 미니게임 전용 버튼 컨트롤 (SLIP / SCRATCH) -->
+      <div id="mgActionControls" class="hidden grid-cols-2 gap-3 mt-2">
+        <button id="mgLeftBtn" type="button" class="sanabi-btn py-3 text-sm sm:text-base font-bold text-cyan-300 rounded-sm active:scale-95 touch-manipulation">
+          ◀ 왼쪽으로 피하기
+        </button>
+        <button id="mgRightBtn" type="button" class="sanabi-btn py-3 text-sm sm:text-base font-bold text-amber-300 rounded-sm active:scale-95 touch-manipulation">
+          오른쪽으로 피하기 ▶
+        </button>
+      </div>
+
+      <!-- 타임어택 모드일 때 중단 및 목록 복귀 버튼 -->
+      <button id="mgAbortTimeAttackBtn" type="button" class="hidden mt-3 w-full py-2 text-xs font-bold text-slate-300 hover:text-white bg-slate-900/90 border border-slate-700 rounded-sm touch-manipulation">
+        ← 타임어택 목록으로 돌아가기
+      </button>
+    </div>
+  </div>
+
+  <!-- 스크롤 엔딩 크레딧 & 처음부터 다시하기 -->
+  <div id="endingModal" class="hidden fixed inset-0 z-50 bg-slate-950/92 flex items-center justify-center p-5">
+    <div class="sanabi-panel max-w-md w-full p-7 sm:p-9 rounded-sm text-center animate-float-up">
+      <div class="text-xs text-cyan-300 tracking-[0.25em] mb-2">THE END // CLEAR</div>
+      <h2 class="text-3xl sm:text-4xl font-bold text-white mb-2">겨 울 잠</h2>
+      <p class="text-xs sm:text-sm text-amber-200/90 mb-5">
+        추운 겨울이 지나고, 마침내 가장 따뜻한 봄이 찾아왔습니다.
+      </p>
+
+      <div class="bg-slate-900/95 border border-cyan-500/40 p-5 rounded-sm space-y-3 mb-7 overflow-hidden">
+        <div class="text-xs text-rose-400 tracking-widest">ENDING CREDITS</div>
+        <div class="animate-float-up space-y-2.5 pt-1">
+          <div class="text-lg sm:text-xl font-bold text-amber-300">
+            기획 · 감독 : 황연서
+          </div>
+          <div class="text-base sm:text-lg text-slate-300">
+            그 외 : AI
+          </div>
+        </div>
+      </div>
+
+      <button id="restartGameBtn" type="button" class="sanabi-btn-warm w-full py-3.5 text-base sm:text-lg font-bold text-amber-200 rounded-sm touch-manipulation">
+        ↻ 첫 화면으로 돌아가기
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 0. 타임어택 & 최단 기록(bestTimes) 저장소 유틸리티
+    // =========================================================================
+    const STORAGE_UNLOCKED_KEY = 'winterSleep_timeAttackUnlocked_v1';
+    const STORAGE_BEST_KEY = 'winterSleep_bestTimes_v1';
+
+    const MINIGAME_META = {
+      DOOR: {
+        code: '01',
+        title: '무거운 현관문 밀어 열기',
+        desc: '연타로 무거운 현관문을 밀어 여는 최단 시간 기록 대결'
+      },
+      SLIP: {
+        code: '02',
+        title: '빙판길 미끄러지지 않기',
+        desc: '미끄러운 빙판 위에서 중심을 잡고 완주하는 최단 시간 대결'
+      },
+      SCRATCH: {
+        code: '03',
+        title: '고양이 할퀴기 피하기',
+        desc: '4라운드 영역 고양이의 할퀴기를 빠르게 회피하는 시간 대결'
+      },
+      DOGS: {
+        code: '04',
+        title: '골목 강아지들로부터 도망치기',
+        desc: '사나운 골목 강아지들을 연타 질주로 따돌리는 최단 시간 대결'
+      }
+    };
+
+    function loadTimeAttackUnlocked() {
+      try {
+        return localStorage.getItem(STORAGE_UNLOCKED_KEY) === 'true';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function saveTimeAttackUnlocked() {
+      try {
+        localStorage.setItem(STORAGE_UNLOCKED_KEY, 'true');
+      } catch (e) {}
+    }
+
+    function loadBestTimes() {
+      const defaults = { DOOR: null, SLIP: null, SCRATCH: null, DOGS: null };
+      try {
+        const raw = localStorage.getItem(STORAGE_BEST_KEY);
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        return {
+          DOOR: typeof parsed.DOOR === 'number' ? parsed.DOOR : null,
+          SLIP: typeof parsed.SLIP === 'number' ? parsed.SLIP : null,
+          SCRATCH: typeof parsed.SCRATCH === 'number' ? parsed.SCRATCH : null,
+          DOGS: typeof parsed.DOGS === 'number' ? parsed.DOGS : null
+        };
+      } catch (e) {
+        return defaults;
+      }
+    }
+
+    function saveBestTimes(bestTimesObj) {
+      try {
+        localStorage.setItem(STORAGE_BEST_KEY, JSON.stringify(bestTimesObj));
+      } catch (e) {}
+    }
+
+    let timeAttackUnlocked = loadTimeAttackUnlocked();
+    let bestTimes = loadBestTimes();
+    let lastRenewedType = null;
+
+    function syncTitleTimeAttackButton() {
+      const btn = document.getElementById('openTimeAttackBtn');
+      if (!btn) return;
+      if (timeAttackUnlocked) {
+        btn.classList.remove('hidden');
+      } else {
+        btn.classList.add('hidden');
+      }
+    }
+
+    function renderTimeAttackModal() {
+      const listEl = document.getElementById('timeAttackList');
+      if (!listEl) return;
+
+      const order = ['DOOR', 'SLIP', 'SCRATCH', 'DOGS'];
+      listEl.innerHTML = order.map((type) => {
+        const meta = MINIGAME_META[type];
+        const best = bestTimes[type];
+        const bestLabel = typeof best === 'number' ? `${best.toFixed(2)}초` : '기록 없음';
+        const isRenewed = lastRenewedType === type;
+
+        return `
+          <div class="bg-slate-900/95 border ${isRenewed ? 'border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.35)]' : 'border-slate-700'} p-3 rounded-sm flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] text-cyan-300 font-bold">MG // ${meta.code}</span>
+                <span class="text-sm sm:text-base font-bold text-white truncate">${meta.title}</span>
+                ${isRenewed ? '<span class="text-[10px] px-1.5 py-0.5 bg-amber-400 text-slate-950 font-bold rounded-sm">NEW BEST</span>' : ''}
+              </div>
+              <p class="text-[11px] text-slate-400 truncate mt-0.5">${meta.desc}</p>
+              <div class="text-xs text-amber-300 font-bold mt-1">
+                최단 기록: <span class="text-white">${bestLabel}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              data-ta-type="${type}"
+              class="ta-play-btn sanabi-btn-warm px-3.5 py-2 text-xs sm:text-sm font-bold text-amber-200 rounded-sm shrink-0 active:scale-95 touch-manipulation"
+            >
+              ▶ 도전
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.ta-play-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const chosenType = btn.getAttribute('data-ta-type');
+          if (!chosenType) return;
+          launchMinigameFromTimeAttack(chosenType);
+        });
+      });
+    }
+
+    function launchMinigameFromTimeAttack(chosenType) {
+      initAudio();
+      bootGameCanvas();
+      const taModal = document.getElementById('timeAttackModal');
+      if (taModal) {
+        taModal.classList.add('hidden');
+      }
+      const titleEl = document.getElementById('titleScreen');
+      if (titleEl && state.screen === 'TITLE') {
+        titleEl.classList.add('hidden');
+      }
+      openMinigame(chosenType, { isTimeAttack: true });
+    }
+
+    // =========================================================================
+    // 1. 사운드 & 장면별 BGM 시스템 (Web Audio API 신스 + 개별 MP3 교체)
+    // =========================================================================
+    let audioCtx = null;
+    let soundEnabled = true;
+    let snowAmbientTimer = null;
+    let lastStepSfxTime = 0;
+
+    let currentBgmTrack = null;
+    let synthBgmTimer = null;
+    let synthStep = 0;
+    const customBgmUrls = {
+      BASIC: null,
+      MG_DOOR: null,
+      MG_SLIP: null,
+      MG_SCRATCH: null,
+      MG_DOGS: null,
+      ENDING: null
+    };
+    const customAudioElements = {
+      BASIC: new Audio(),
+      MG_DOOR: new Audio(),
+      MG_SLIP: new Audio(),
+      MG_SCRATCH: new Audio(),
+      MG_DOGS: new Audio(),
+      ENDING: new Audio()
+    };
+    Object.values(customAudioElements).forEach(a => {
+      a.loop = true;
+      a.volume = 0.5;
+    });
+
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) audioCtx = new AudioCtx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        startSnowAmbientLoop();
+      } catch (err) {}
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundToggleBtn').textContent = soundEnabled ? '🔊' : '🔇';
+      Object.values(customAudioElements).forEach(a => {
+        a.muted = !soundEnabled;
+      });
+      if (!soundEnabled) {
+        stopSynthBgm();
+      } else if (currentBgmTrack) {
+        playBgmTrack(currentBgmTrack, true);
+      }
+    }
+
+    function stopSynthBgm() {
+      if (synthBgmTimer) {
+        clearInterval(synthBgmTimer);
+        synthBgmTimer = null;
+      }
+    }
+
+    function stopAllCustomAudio() {
+      Object.values(customAudioElements).forEach(a => {
+        try {
+          a.pause();
+          a.currentTime = 0;
+        } catch (e) {}
+      });
+    }
+
+    function playBgmTrack(trackName, forceRestart = false) {
+      if (!forceRestart && currentBgmTrack === trackName) return;
+      currentBgmTrack = trackName;
+      stopSynthBgm();
+      stopAllCustomAudio();
+
+      if (!soundEnabled) return;
+
+      if (customBgmUrls[trackName]) {
+        const audioEl = customAudioElements[trackName];
+        audioEl.muted = !soundEnabled;
+        audioEl.play().catch(() => {});
+        return;
+      }
+
+      if (!audioCtx) return;
+      synthStep = 0;
+
+      if (trackName === 'BASIC') {
+        const melody = [
+          523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.00, 698.46,
+          659.25, 783.99, 1046.50, 987.77, 783.99, 659.25, 587.33, 0
+        ];
+        const bass = [261.63, 261.63, 220.00, 220.00, 174.61, 174.61, 196.00, 196.00];
+        synthBgmTimer = setInterval(() => {
+          if (!soundEnabled || currentBgmTrack !== 'BASIC') return;
+          const m = melody[synthStep % melody.length];
+          if (m > 0) playTone(m, 'sine', 0.36, 0.035);
+          if (synthStep % 2 === 0) {
+            const b = bass[(synthStep / 2) % bass.length];
+            playTone(b, 'triangle', 0.55, 0.03);
+          }
+          synthStep++;
+        }, 310);
+
+      } else if (trackName === 'MG_DOOR') {
+        // 미니게임 1 (MG_DOOR) 신규 BGM: E장조(E-F#-G#-B-C#5-E5) 리드 멜로디 & 싱코페이션 베이스
+        const melody = [
+          659.25, 824.07, 987.77, 1318.51, 1108.73, 987.77, 824.07, 739.99,
+          659.25, 739.99, 824.07, 987.77, 1108.73, 987.77, 824.07, 0
+        ];
+        const bass = [
+          164.81, 0, 246.94, 164.81, 220.00, 0, 329.63, 220.00,
+          185.00, 0, 277.18, 246.94, 164.81, 246.94, 164.81, 123.47
+        ];
+        synthBgmTimer = setInterval(() => {
+          if (!soundEnabled || currentBgmTrack !== 'MG_DOOR') return;
+          const m = melody[synthStep % melody.length];
+          if (m > 0) playTone(m, 'square', 0.12, 0.021);
+          const b = bass[synthStep % bass.length];
+          if (b > 0) playTone(b, 'triangle', 0.15, 0.035);
+          synthStep++;
+        }, 175);
+
+      } else if (trackName === 'MG_SLIP') {
+        const melody = [
+          783.99, 987.77, 1174.66, 987.77, 880.00, 1046.50, 1318.51, 987.77,
+          783.99, 659.25, 783.99, 880.00, 987.77, 783.99, 659.25, 587.33
+        ];
+        const bass = [196.00, 246.94, 220.00, 293.66, 196.00, 246.94, 164.81, 196.00];
+        synthBgmTimer = setInterval(() => {
+          if (!soundEnabled || currentBgmTrack !== 'MG_SLIP') return;
+          const m = melody[synthStep % melody.length];
+          playTone(m, 'sine', 0.16, 0.028);
+          if (synthStep % 2 === 0) {
+            const b = bass[(synthStep / 2) % bass.length];
+            playTone(b, 'triangle', 0.25, 0.03);
+          }
+          synthStep++;
+        }, 210);
+
+      } else if (trackName === 'MG_SCRATCH') {
+        const melody = [
+          587.33, 622.25, 587.33, 440.00, 523.25, 587.33,
+          659.25, 622.25, 587.33, 493.88, 587.33, 440.00
+        ];
+        const bass = [146.83, 220.00, 220.00, 164.81, 246.94, 246.94];
+        synthBgmTimer = setInterval(() => {
+          if (!soundEnabled || currentBgmTrack !== 'MG_SCRATCH') return;
+          const m = melody[synthStep % melody.length];
+          playTone(m, 'sawtooth', 0.13, 0.021);
+          const b = bass[synthStep % bass.length];
+          playTone(b, 'triangle', 0.16, 0.032);
+          synthStep++;
+        }, 180);
+
+      } else if (trackName === 'MG_DOGS') {
+        const ostinato = [
+          220.00, 220.00, 261.63, 220.00, 293.66, 220.00, 329.63, 293.66,
+          196.00, 196.00, 246.94, 196.00, 261.63, 246.94, 220.00, 196.00
+        ];
+        const brass = [440.00, 0, 523.25, 0, 587.33, 659.25, 587.33, 523.25];
+        synthBgmTimer = setInterval(() => {
+          if (!soundEnabled || currentBgmTrack !== 'MG_DOGS') return;
+          const o = ostinato[synthStep % ostinato.length];
+          playTone(o, 'sawtooth', 0.13, 0.028);
+          if (synthStep % 2 === 0) {
+            const br = brass[(synthStep / 2) % brass.length];
+            if (br > 0) playTone(br, 'triangle', 0.24, 0.042);
+          }
+          synthStep++;
+        }, 165);
+
+      } else if (trackName === 'ENDING') {
+        const arp = [
+          261.63, 329.63, 392.00, 523.25, 493.88, 392.00, 329.63, 293.66,
+          220.00, 261.63, 329.63, 440.00, 392.00, 329.63, 293.66, 392.00
+        ];
+        const top = [659.25, 0, 0, 0, 587.33, 0, 0, 0, 523.25, 0, 0, 0, 587.33, 0, 659.25, 0];
+        synthBgmTimer = setInterval(() => {
+          if (!soundEnabled || currentBgmTrack !== 'ENDING') return;
+          const a = arp[synthStep % arp.length];
+          playTone(a, 'sine', 0.45, 0.036);
+          const t = top[synthStep % top.length];
+          if (t > 0) playTone(t, 'triangle', 0.7, 0.038);
+          synthStep++;
+        }, 360);
+      }
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.12, vol = 0.08, delay = 0) {
+      if (!soundEnabled || !audioCtx) return;
+      try {
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      } catch (e) {}
+    }
+
+    function playNoiseBurst(duration = 0.08, filterFreq = 800, vol = 0.03, filterType = 'bandpass') {
+      if (!soundEnabled || !audioCtx) return;
+      try {
+        const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = filterType;
+        filter.frequency.value = filterFreq;
+
+        const gain = audioCtx.createGain();
+        const now = audioCtx.currentTime;
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + duration * 0.25);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start(now);
+        noise.stop(now + duration);
+      } catch (e) {}
+    }
+
+    function startSnowAmbientLoop() {
+      if (snowAmbientTimer) return;
+      snowAmbientTimer = setInterval(() => {
+        if (!soundEnabled || !audioCtx || state.screen === 'TITLE') return;
+        if (['ALLEY', 'FLASHBACK', 'REUNION'].includes(state.screen)) {
+          playNoiseBurst(1.4, 380 + Math.random() * 140, 0.016, 'lowpass');
+        }
+      }, 1600);
+    }
+
+    function sfxFootstep(isSnow = false) {
+      const now = Date.now();
+      if (now - lastStepSfxTime < 230) return;
+      lastStepSfxTime = now;
+      if (isSnow) {
+        playNoiseBurst(0.075, 1450 + Math.random() * 300, 0.035, 'bandpass');
+      } else {
+        playTone(135 + Math.random() * 25, 'triangle', 0.055, 0.03);
+      }
+    }
+
+    function sfxDialogue() { playTone(560, 'triangle', 0.05, 0.042); }
+    function sfxCountdownTick(isGo = false) {
+      if (isGo) {
+        playTone(880, 'square', 0.18, 0.065);
+      } else {
+        playTone(440, 'triangle', 0.12, 0.055);
+      }
+    }
+    function sfxChuru() {
+      playTone(587.33, 'sine', 0.12, 0.09, 0);
+      playTone(880, 'sine', 0.22, 0.1, 0.09);
+    }
+    function sfxMash() { playTone(340 + Math.random() * 150, 'square', 0.045, 0.04); }
+    function sfxClawWarning() {
+      playTone(760, 'sawtooth', 0.09, 0.07, 0);
+      playTone(920, 'sawtooth', 0.09, 0.07, 0.1);
+    }
+    function sfxClawSwipe() {
+      playNoiseBurst(0.14, 2100, 0.07, 'highpass');
+      playTone(210, 'sawtooth', 0.12, 0.06);
+    }
+    function sfxSuccess() {
+      playTone(523.25, 'triangle', 0.14, 0.1, 0);
+      playTone(659.25, 'triangle', 0.14, 0.1, 0.12);
+      playTone(783.99, 'triangle', 0.28, 0.12, 0.24);
+    }
+    function sfxNewBest() {
+      playTone(659.25, 'triangle', 0.11, 0.1, 0);
+      playTone(880.00, 'triangle', 0.11, 0.1, 0.1);
+      playTone(1174.66, 'sine', 0.28, 0.12, 0.2);
+    }
+    function sfxFail() {
+      playTone(250, 'sawtooth', 0.18, 0.08, 0);
+      playTone(180, 'sawtooth', 0.28, 0.08, 0.15);
+    }
+    function sfxMeow() {
+      playTone(690, 'sine', 0.17, 0.07, 0);
+      playTone(530, 'sine', 0.23, 0.06, 0.12);
+    }
+    function sfxReunionHug() {
+      playTone(440, 'sine', 0.4, 0.08, 0);
+      playTone(554.37, 'sine', 0.45, 0.08, 0.15);
+      playTone(659.25, 'sine', 0.6, 0.09, 0.3);
+      playTone(880, 'sine', 0.8, 0.09, 0.45);
+    }
+
+    // =========================================================================
+    // 2. 게임 핵심 상태 & 씬(Scene) 정의
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const portraitCanvas = document.getElementById('portraitCanvas');
+    const pCtx = portraitCanvas.getContext('2d');
+    const mgCanvas = document.getElementById('minigameCanvas');
+    const mgCtx = mgCanvas.getContext('2d');
+
+    let viewW = 960;
+    let viewH = 540;
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const state = {
+      screen: 'TITLE',
+      playerName: '홍길동',
+      gender: 'female',
+      churu: 2,
+      player: {
+        x: 160,
+        y: 0,
+        vx: 0,
+        facing: 1,
+        form: 'CAT',
+        animFrame: 0
+      },
+      worldWidth: 1600,
+      cameraX: 0,
+      keys: { left: false, right: false },
+      dialogueQueue: [],
+      dialogueCallback: null,
+      activeDialogue: null,
+      houseExamined: { tower: false, bowl: false, toy: false },
+      alleyTalked: { abandoned: false, runaway: false, kitten: false },
+      iceSlipCleared: false,
+      scratchDodgeCleared: false,
+      dogChaseCleared: false,
+      churuItems: [],
+      interactables: [],
+      particles: [],
+      minigame: {
+        active: false,
+        countingDown: false,
+        isTimeAttack: false,
+        elapsed: 0,
+        type: 'DOOR',
+        progress: 15,
+        timeLeft: 6.2,
+        maxTime: 6.2,
+        decayRate: 18.0,
+        gainPerMash: 6.6,
+        balancePos: 50,
+        balanceVel: 2.2,
+        safeHalfWidth: 16,
+        round: 1,
+        maxRounds: 4,
+        attackSide: 'LEFT',
+        attackTimer: 1.2,
+        attackInterval: 1.2,
+        playerDodgeSide: 'CENTER'
+      },
+      time: 0
+    };
+
+    function initParticles() {
+      state.particles = [];
+      for (let i = 0; i < 85; i++) {
+        state.particles.push({
+          x: Math.random() * 3800,
+          y: Math.random() * 800,
+          size: Math.random() < 0.6 ? 3 : 5,
+          speedY: 0.6 + Math.random() * 1.3,
+          speedX: -0.4 + Math.random() * 0.8,
+          alpha: 0.4 + Math.random() * 0.6
+        });
+      }
+    }
+    initParticles();
+
+    // =========================================================================
+    // 3. 픽셀 아트 캐릭터 & 오브젝트 드로잉 (재회 컷신 성별 반영 포함)
+    // =========================================================================
+
+    function drawCalicoCat(c, x, y, scale = 3, facing = 1, frame = 0, alpha = 1) {
+      c.save();
+      c.globalAlpha = alpha;
+      c.translate(Math.round(x), Math.round(y));
+      c.scale(facing * scale, scale);
+
+      const walkBob = Math.sin(frame * 0.35) * 1.2;
+      const tailWag = Math.sin(frame * 0.25) * 2;
+
+      // 꼬리 (삼색)
+      c.fillStyle = '#f8fafc';
+      c.fillRect(-10, -11 + tailWag * 0.3, 4, 3);
+      c.fillStyle = '#ea580c';
+      c.fillRect(-12, -14 + tailWag * 0.6, 3, 4);
+      c.fillStyle = '#1e293b';
+      c.fillRect(-13, -17 + tailWag, 3, 3);
+
+      // 몸통
+      c.fillStyle = '#f8fafc';
+      c.fillRect(-7, -11 + walkBob * 0.3, 14, 8);
+      c.fillStyle = '#f97316';
+      c.fillRect(-5, -11 + walkBob * 0.3, 5, 4);
+      c.fillStyle = '#1e293b';
+      c.fillRect(1, -10 + walkBob * 0.3, 4, 5);
+
+      // 다리
+      const legOffset = Math.sin(frame * 0.45) * 1.5;
+      c.fillStyle = '#f1f5f9';
+      c.fillRect(-6, -3 + legOffset, 2.5, 3);
+      c.fillRect(-2, -3 - legOffset, 2.5, 3);
+      c.fillRect(2, -3 + legOffset, 2.5, 3);
+      c.fillRect(5, -3 - legOffset, 2.5, 3);
+
+      // 머리 & 귀
+      c.fillStyle = '#f8fafc';
+      c.fillRect(2, -18 + walkBob * 0.5, 10, 9);
+      c.fillStyle = '#f97316';
+      c.fillRect(2, -21 + walkBob * 0.5, 3, 3);
+      c.fillStyle = '#1e293b';
+      c.fillRect(9, -21 + walkBob * 0.5, 3, 3);
+      c.fillStyle = '#fda4af';
+      c.fillRect(3, -20 + walkBob * 0.5, 1, 1);
+      c.fillRect(10, -20 + walkBob * 0.5, 1, 1);
+
+      // 삼색 패치
+      c.fillStyle = '#f97316';
+      c.fillRect(2, -18 + walkBob * 0.5, 4, 4);
+      c.fillStyle = '#1e293b';
+      c.fillRect(8, -18 + walkBob * 0.5, 4, 3);
+
+      // 눈 & 코
+      c.fillStyle = '#0f172a';
+      c.fillRect(5, -14 + walkBob * 0.5, 1.5, 2);
+      c.fillRect(9, -14 + walkBob * 0.5, 1.5, 2);
+      c.fillStyle = '#fb7185';
+      c.fillRect(7.5, -12 + walkBob * 0.5, 1.5, 1);
+
+      // 빨간 목걸이 & 방울
+      c.fillStyle = '#ef4444';
+      c.fillRect(3, -10 + walkBob * 0.3, 8, 1.5);
+      c.fillStyle = '#fbbf24';
+      c.fillRect(8, -9 + walkBob * 0.3, 2, 2);
+
+      c.restore();
+    }
+
+    function drawGhostCat(c, x, y, scale = 3, facing = -1, time = 0) {
+      c.save();
+      const floatY = Math.sin(time * 0.06) * 5;
+      const pulseAlpha = 0.54 + Math.sin(time * 0.08) * 0.14;
+
+      const grad = c.createRadialGradient(x, y - 30 + floatY, 4, x, y - 30 + floatY, 55);
+      grad.addColorStop(0, 'rgba(186, 230, 253, 0.48)');
+      grad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+      c.fillStyle = grad;
+      c.beginPath();
+      c.arc(x, y - 30 + floatY, 55, 0, Math.PI * 2);
+      c.fill();
+
+      c.globalAlpha = pulseAlpha;
+      c.translate(Math.round(x), Math.round(y + floatY));
+      c.scale(facing * scale, scale);
+
+      c.fillStyle = '#e0f2fe';
+      c.fillRect(-10, -13, 4, 3);
+      c.fillRect(-12, -16, 3, 4);
+
+      c.fillStyle = '#f0f9ff';
+      c.fillRect(-7, -11, 14, 8);
+      c.fillStyle = '#bae6fd';
+      c.fillRect(-3, -10, 6, 5);
+
+      c.fillStyle = '#e0f2fe';
+      c.fillRect(-6, -3, 2.5, 3);
+      c.fillRect(-2, -3, 2.5, 3);
+      c.fillRect(2, -3, 2.5, 3);
+      c.fillRect(5, -3, 2.5, 3);
+
+      c.fillStyle = '#f0f9ff';
+      c.fillRect(2, -18, 10, 9);
+      c.fillRect(2, -21, 3, 3);
+      c.fillRect(9, -21, 3, 3);
+
+      c.fillStyle = '#0284c7';
+      c.fillRect(5, -14, 1.5, 2);
+      c.fillRect(9, -14, 1.5, 2);
+      c.fillStyle = '#fbcfe8';
+      c.fillRect(7.5, -12, 1.5, 1);
+
+      c.restore();
+    }
+
+    function drawStrayCat(c, x, y, type, time = 0) {
+      c.save();
+      c.translate(Math.round(x), Math.round(y));
+      const scale = type === 'kitten' ? 2.2 : 2.9;
+      c.scale(-scale, scale);
+
+      const shiver = Math.sin(time * 0.4) * 0.6;
+      let mainCol = '#94a3b8';
+      let subCol = '#64748b';
+      if (type === 'abandoned') { mainCol = '#cbd5e1'; subCol = '#94a3b8'; }
+      if (type === 'runaway') { mainCol = '#d97706'; subCol = '#92400e'; }
+      if (type === 'kitten') { mainCol = '#475569'; subCol = '#1e293b'; }
+
+      c.fillStyle = subCol;
+      c.fillRect(-10, -10, 4, 3);
+      c.fillStyle = mainCol;
+      c.fillRect(-7 + shiver, -11, 14, 8);
+      c.fillStyle = subCol;
+      c.fillRect(-3 + shiver, -11, 4, 4);
+      c.fillStyle = mainCol;
+      c.fillRect(-6, -3, 2.5, 3);
+      c.fillRect(4, -3, 2.5, 3);
+      c.fillRect(2 + shiver, -18, 10, 9);
+      c.fillRect(2 + shiver, -21, 3, 3);
+      c.fillRect(9 + shiver, -21, 3, 3);
+
+      if (type === 'runaway') {
+        c.fillStyle = '#38bdf8';
+        c.fillRect(3 + shiver, -10, 8, 2);
+      }
+
+      c.fillStyle = '#0f172a';
+      c.fillRect(5 + shiver, -14, 1.5, 2);
+      c.fillRect(9 + shiver, -14, 1.5, 2);
+      c.restore();
+    }
+
+    function drawCatGod(c, x, y, time = 0) {
+      c.save();
+      const floatY = Math.sin(time * 0.05) * 6;
+      const grad = c.createRadialGradient(x, y - 48 + floatY, 8, x, y - 48 + floatY, 85);
+      grad.addColorStop(0, 'rgba(251, 191, 36, 0.55)');
+      grad.addColorStop(0.6, 'rgba(245, 158, 11, 0.18)');
+      grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      c.fillStyle = grad;
+      c.beginPath();
+      c.arc(x, y - 48 + floatY, 85, 0, Math.PI * 2);
+      c.fill();
+
+      c.translate(Math.round(x), Math.round(y + floatY));
+      const scale = 3.6;
+      c.scale(scale, scale);
+
+      c.fillStyle = '#fef3c7';
+      c.fillRect(-12, -16, 4, 8);
+      c.fillRect(8, -16, 4, 8);
+
+      c.fillStyle = '#fffbeb';
+      c.fillRect(-8, -15, 16, 13);
+      c.fillStyle = '#f59e0b';
+      c.fillRect(-8, -12, 16, 2);
+      c.fillRect(-2, -15, 4, 13);
+
+      c.fillStyle = '#ffffff';
+      c.fillRect(-6, -24, 12, 10);
+      c.fillRect(-6, -28, 3, 4);
+      c.fillRect(3, -28, 3, 4);
+      c.fillStyle = '#fbbf24';
+      c.fillRect(-5, -27, 1, 2);
+      c.fillRect(4, -27, 1, 2);
+
+      c.fillStyle = '#f59e0b';
+      c.fillRect(-1, -23, 2, 2);
+
+      c.fillStyle = '#d97706';
+      c.fillRect(-4, -20, 2, 2);
+      c.fillRect(2, -20, 2, 2);
+
+      c.restore();
+    }
+
+    function drawHumanProtagonist(c, x, y, scale = 3.2, facing = 1, frame = 0) {
+      c.save();
+      c.translate(Math.round(x), Math.round(y));
+      c.scale(facing * scale, scale);
+
+      const isFemale = state.gender === 'female';
+      const walkBob = Math.sin(frame * 0.35) * 1;
+      const legSwing = Math.sin(frame * 0.4) * 1.5;
+
+      c.fillStyle = isFemale ? '#44403c' : '#1e293b';
+      c.fillRect(-4, -10 + legSwing, 3.5, 10);
+      c.fillRect(0.5, -10 - legSwing, 3.5, 10);
+
+      // 포근한 스웨터 / 코트 (성별 포인트 컬러)
+      c.fillStyle = isFemale ? '#fde68a' : '#93c5fd';
+      c.fillRect(-6, -22 + walkBob * 0.4, 12, 13);
+      c.fillStyle = isFemale ? '#f59e0b' : '#2563eb';
+      c.fillRect(-6, -12 + walkBob * 0.4, 12, 2);
+      c.fillStyle = isFemale ? '#fef3c7' : '#dbeafe';
+      c.fillRect(-4, -20 + walkBob * 0.4, 8, 6);
+
+      c.fillStyle = isFemale ? '#fcd34d' : '#60a5fa';
+      c.fillRect(-7, -21 + walkBob * 0.4, 2.5, 9);
+      c.fillRect(4.5, -21 + walkBob * 0.4, 2.5, 9);
+
+      c.fillStyle = '#fed7aa';
+      c.fillRect(-4.5, -31 + walkBob * 0.5, 9, 9);
+
+      // 헤어스타일 (여자: 길고 포근한 갈색 머리 / 남자: 짧고 단정한 갈색 머리)
+      c.fillStyle = '#5c3a21';
+      c.fillRect(-6, -34 + walkBob * 0.5, 12, 5);
+      if (isFemale) {
+        c.fillRect(-6.5, -31 + walkBob * 0.5, 2.5, 11);
+        c.fillRect(4, -31 + walkBob * 0.5, 2.5, 9);
+        c.fillStyle = '#78350f';
+        c.fillRect(-7, -25 + walkBob * 0.5, 2, 4);
+      } else {
+        c.fillRect(-5.5, -31 + walkBob * 0.5, 2, 4);
+        c.fillRect(3.5, -31 + walkBob * 0.5, 2, 4);
+      }
+      c.fillStyle = '#78350f';
+      c.fillRect(-5, -35 + walkBob * 0.5, 3, 2);
+      c.fillRect(1, -35 + walkBob * 0.5, 4, 2);
+
+      c.fillStyle = '#1c1917';
+      c.fillRect(0, -27 + walkBob * 0.5, 1.5, 2);
+      c.fillRect(3, -27 + walkBob * 0.5, 1.5, 2);
+
+      c.restore();
+    }
+
+    // 재회 시 인간 주인공과 반려묘가 서로 꼭 끌어안는 컷신 일러스트 (성별 반영)
+    function drawReunionHugCutscene(c, centerX, groundY, time) {
+      c.save();
+      const isFemale = state.gender === 'female';
+      const breathe = Math.sin(time * 0.05) * 2;
+
+      // 성별에 맞춘 따뜻한 아우라 색상 (여자: 로즈/앰버 골드, 남자: 스카이/시안-앰버 아우라)
+      const aura = c.createRadialGradient(centerX, groundY - 75, 10, centerX, groundY - 75, 185);
+      if (isFemale) {
+        aura.addColorStop(0, 'rgba(254, 243, 199, 0.88)');
+        aura.addColorStop(0.45, 'rgba(251, 113, 133, 0.34)');
+        aura.addColorStop(0.75, 'rgba(251, 191, 36, 0.25)');
+        aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      } else {
+        aura.addColorStop(0, 'rgba(224, 242, 254, 0.88)');
+        aura.addColorStop(0.45, 'rgba(56, 189, 248, 0.36)');
+        aura.addColorStop(0.75, 'rgba(129, 140, 248, 0.22)');
+        aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      }
+      c.fillStyle = aura;
+      c.beginPath();
+      c.arc(centerX, groundY - 75, 185, 0, Math.PI * 2);
+      c.fill();
+
+      c.translate(Math.round(centerX), Math.round(groundY));
+      const s = 4.1;
+      c.scale(s, s);
+
+      // 무릎 꿇은 하체 (성별 의상 컬러)
+      c.fillStyle = isFemale ? '#44403c' : '#1e293b';
+      c.fillRect(-10, -7, 18, 7);
+      c.fillRect(-12, -5, 6, 5);
+
+      // 포근한 스웨터 / 니트 상체 (성별 의상 컬러)
+      c.fillStyle = isFemale ? '#fde68a' : '#93c5fd';
+      c.fillRect(-7, -21 + breathe * 0.2, 13, 14);
+      c.fillStyle = isFemale ? '#f59e0b' : '#2563eb';
+      c.fillRect(-7, -10 + breathe * 0.2, 13, 2);
+
+      // 얼굴
+      c.fillStyle = '#fed7aa';
+      c.fillRect(-4, -30 + breathe * 0.25, 10, 9);
+
+      // 헤어스타일 (여자: 길고 풍성한 갈색 머리 / 남자: 짧고 단정한 갈색 머리)
+      c.fillStyle = '#5c3a21';
+      c.fillRect(-6, -33 + breathe * 0.25, 13, 5);
+      if (isFemale) {
+        c.fillRect(-7.5, -30 + breathe * 0.25, 3.5, 12);
+        c.fillRect(4, -30 + breathe * 0.25, 2.5, 8);
+      } else {
+        c.fillRect(-5.5, -30 + breathe * 0.25, 2, 4);
+        c.fillRect(4, -30 + breathe * 0.25, 2, 4);
+      }
+      c.fillStyle = '#78350f';
+      c.fillRect(-5, -34 + breathe * 0.25, 4, 2);
+      c.fillRect(1, -34 + breathe * 0.25, 4, 2);
+
+      // 미소 눈 & 발그레한 볼
+      c.fillStyle = '#1c1917';
+      c.fillRect(1, -26 + breathe * 0.25, 3, 1.2);
+      c.fillStyle = isFemale ? '#fda4af' : '#fdba74';
+      c.fillRect(2, -24 + breathe * 0.25, 2.5, 1.5);
+
+      // 품에 꼭 안긴 반려묘
+      c.fillStyle = '#f0f9ff';
+      c.fillRect(3, -17 + breathe * 0.3, 10, 9);
+      c.fillRect(2, -23 + breathe * 0.3, 9, 7);
+      c.fillRect(2, -26 + breathe * 0.3, 2.5, 3);
+      c.fillRect(8, -26 + breathe * 0.3, 2.5, 3);
+      c.fillStyle = '#bae6fd';
+      c.fillRect(12, -13 + breathe * 0.3, 4, 3);
+      c.fillRect(14, -16 + breathe * 0.3, 3, 4);
+      c.fillStyle = '#0284c7';
+      c.fillRect(4, -20 + breathe * 0.3, 2.5, 1.2);
+
+      // 감싸 안은 팔 (성별 소매 컬러)
+      c.fillStyle = isFemale ? '#fcd34d' : '#60a5fa';
+      c.fillRect(-2, -19 + breathe * 0.25, 10, 3.5);
+      c.fillStyle = '#fed7aa';
+      c.fillRect(7, -19 + breathe * 0.25, 3.5, 3.5);
+
+      // 픽셀 하트 (성별 아우라 포인트 컬러)
+      const heartY = -39 + Math.sin(time * 0.08) * 2;
+      c.fillStyle = isFemale ? '#fb7185' : '#38bdf8';
+      c.fillRect(2, heartY, 2, 2);
+      c.fillRect(6, heartY, 2, 2);
+      c.fillRect(1, heartY + 2, 8, 2);
+      c.fillRect(2, heartY + 4, 6, 2);
+      c.fillRect(4, heartY + 6, 2, 1.5);
+
+      c.restore();
+    }
+
+    function drawChuruPickup(c, x, y, time) {
+      const bob = Math.sin(time * 0.08) * 4;
+      c.save();
+      c.translate(Math.round(x), Math.round(y + bob));
+      c.fillStyle = 'rgba(251, 191, 36, 0.25)';
+      c.beginPath();
+      c.arc(0, -10, 18, 0, Math.PI * 2);
+      c.fill();
+
+      c.fillStyle = '#fb923c';
+      c.fillRect(-10, -14, 18, 8);
+      c.fillStyle = '#ffedd5';
+      c.fillRect(-8, -12, 14, 4);
+      c.fillStyle = '#ea580c';
+      c.fillRect(8, -13, 3, 6);
+      c.restore();
+    }
+
+    function renderPortrait(speakerType) {
+      pCtx.clearRect(0, 0, 64, 64);
+      pCtx.fillStyle = '#090e1a';
+      pCtx.fillRect(0, 0, 64, 64);
+
+      if (speakerType === 'CAT') {
+        drawCalicoCat(pCtx, 30, 56, 2.6, 1, 0, 1);
+      } else if (speakerType === 'GHOST') {
+        drawGhostCat(pCtx, 34, 56, 2.6, -1, 10);
+      } else if (speakerType === 'GOD') {
+        drawCatGod(pCtx, 32, 62, 10);
+      } else if (speakerType === 'HUMAN') {
+        drawHumanProtagonist(pCtx, 32, 62, 1.85, 1, 0);
+      } else if (speakerType === 'ABANDONED') {
+        drawStrayCat(pCtx, 34, 56, 'abandoned', 0);
+      } else if (speakerType === 'RUNAWAY') {
+        drawStrayCat(pCtx, 34, 56, 'runaway', 0);
+      } else if (speakerType === 'KITTEN') {
+        drawStrayCat(pCtx, 34, 54, 'kitten', 0);
+      } else {
+        pCtx.fillStyle = '#22d3ee';
+        pCtx.fillRect(30, 14, 4, 36);
+        pCtx.fillRect(14, 30, 36, 4);
+        pCtx.fillRect(20, 20, 24, 24);
+        pCtx.fillStyle = '#090e1a';
+        pCtx.fillRect(24, 24, 16, 16);
+        pCtx.fillStyle = '#f43f5e';
+        pCtx.fillRect(29, 29, 6, 6);
+      }
+    }
+
+    // =========================================================================
+    // 4. 대화 & 스토리 스크립트 매니저
+    // =========================================================================
+    function startDialogue(lines, onComplete = null) {
+      state.dialogueQueue = [...lines];
+      state.dialogueCallback = onComplete;
+      document.getElementById('dialogueBox').classList.remove('hidden');
+      document.getElementById('mobileControls').classList.add('hidden');
+      advanceDialogue();
+    }
+
+    function advanceDialogue() {
+      if (state.dialogueQueue.length === 0) {
+        document.getElementById('dialogueBox').classList.add('hidden');
+        state.activeDialogue = null;
+        if (['HOUSE', 'ALLEY', 'HUMAN_ROOM', 'SHELTER'].includes(state.screen) && !state.minigame.active) {
+          document.getElementById('mobileControls').classList.remove('hidden');
+        }
+        if (state.dialogueCallback) {
+          const cb = state.dialogueCallback;
+          state.dialogueCallback = null;
+          cb();
+        }
+        return;
+      }
+
+      sfxDialogue();
+      const next = state.dialogueQueue.shift();
+      state.activeDialogue = next;
+      document.getElementById('speakerName').textContent = next.speaker;
+      document.getElementById('dialogueText').textContent = next.text;
+      renderPortrait(next.portrait || 'SYS');
+    }
+
+    function showToast(title, msg) {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastTitle').textContent = title;
+      document.getElementById('toastMessage').textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 3200);
+    }
+
+    function updateHud() {
+      document.getElementById('churuCountText').textContent = `x ${state.churu}`;
+    }
+
+    // =========================================================================
+    // 5. 각 챕터(씬) 셋업 및 스토리 진행
+    // =========================================================================
+
+    function setupHouseScene() {
+      const pName = state.playerName;
+      state.screen = 'HOUSE';
+      state.worldWidth = 1280;
+      state.player.x = 170;
+      state.player.facing = 1;
+      state.player.form = 'CAT';
+      state.houseExamined = { tower: false, bowl: false, toy: false };
+
+      playBgmTrack('BASIC');
+      document.getElementById('hudLayer').classList.remove('hidden');
+      document.getElementById('chapterTag').textContent = 'CHAPTER 01 // 크리스마스의 집 안';
+      document.getElementById('questText').textContent = '집 안을 탐색하며 고양이의 흔적을 살펴보자';
+      updateHud();
+
+      state.churuItems = [
+        { id: 'h_churu1', x: 350, collected: false },
+        { id: 'h_churu2', x: 880, collected: false }
+      ];
+
+      state.interactables = [
+        {
+          id: 'tower',
+          name: '캣타워',
+          x: 310,
+          width: 80,
+          onInteract: () => {
+            sfxMeow();
+            state.houseExamined.tower = true;
+            startDialogue([
+              { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '높다란 캣타워야... 네가 가장 좋아하던 꼭대기 자리에는 아직도 보드라운 털이 남아 있네.' },
+              { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '창밖으로 눈이 내릴 때마다 넌 항상 저기 올라가서 바깥 구경을 하곤 했지.' }
+            ], updateHouseQuest);
+          }
+        },
+        {
+          id: 'bowl',
+          name: '밥그릇',
+          x: 560,
+          width: 70,
+          onInteract: () => {
+            sfxMeow();
+            state.houseExamined.bowl = true;
+            startDialogue([
+              { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '작은 도자기 밥그릇이야. 네가 떠나고 나서도 차마 치우지 못했어...' },
+              { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '간식 캔 따는 소리만 들려도 자다가도 쪼르르 달려오던 네 모습이 선해.' }
+            ], updateHouseQuest);
+          }
+        },
+        {
+          id: 'toy',
+          name: '장난감',
+          x: 790,
+          width: 70,
+          onInteract: () => {
+            sfxMeow();
+            state.houseExamined.toy = true;
+            startDialogue([
+              { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '깃털이 다 닳아버린 낚싯대 장난감이야. 내가 흔들어주면 폴짝폴짝 뛰어오르던 게 엊그제 같은데...' },
+              { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '어라? 문틈 사이로 왠지 네 온기가 느껴지는 것 같아. 밖으로 나가보자!' }
+            ], updateHouseQuest);
+          }
+        },
+        {
+          id: 'door',
+          name: '현관문',
+          x: 1120,
+          width: 90,
+          onInteract: () => {
+            const examinedCount = Object.values(state.houseExamined).filter(Boolean).length;
+            if (examinedCount < 2) {
+              startDialogue([
+                { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '밖으로 나가기 전에 집 안에 남아있는 너의 흔적(캣타워, 밥그릇, 장난감)을 조금 더 둘러보자.' }
+              ]);
+            } else {
+              startDialogue([
+                { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '현관문이야! 고양이 몸이라 손잡이가 높지만, 온 힘을 다해 문을 밀어 열어보자!' }
+              ], () => {
+                openMinigame('DOOR');
+              });
+            }
+          }
+        }
+      ];
+
+      startDialogue([
+        { speaker: '시스템', portrait: 'SYS', text: '창밖으로 하얀 눈이 소복이 내리는 크리스마스 무렵의 겨울날...' },
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '으음... 잘 잤다. 어? 그런데 왜 방이 이렇게 거대해 보이지...?' },
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '야옹?! 내 손이... 보송보송한 삼색 고양이 앞발로 변해 있잖아?!' },
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '꿈인가...? 일단 집 안을 둘러보며 무슨 일인지 확인해보자.' }
+      ]);
+    }
+
+    function updateHouseQuest() {
+      const count = Object.values(state.houseExamined).filter(Boolean).length;
+      if (count >= 2) {
+        document.getElementById('questText').textContent = '오른쪽 끝 현관문으로 가서 집 밖으로 나가보자!';
+      } else {
+        document.getElementById('questText').textContent = `고양이의 흔적 살펴보기 (${count}/3) — 캣타워, 밥그릇, 장난감`;
+      }
+    }
+
+    function setupAlleyScene() {
+      const pName = state.playerName;
+      state.screen = 'ALLEY';
+      state.worldWidth = 3650;
+      state.player.x = 150;
+      state.player.facing = 1;
+      state.player.form = 'CAT';
+      state.alleyTalked = { abandoned: false, runaway: false, kitten: false };
+      state.iceSlipCleared = false;
+      state.scratchDodgeCleared = false;
+      state.dogChaseCleared = false;
+
+      playBgmTrack('BASIC');
+      document.getElementById('chapterTag').textContent = 'CHAPTER 02 // 눈 내리는 겨울 골목';
+      document.getElementById('questText').textContent = '골목의 사연 있는 고양이들과 대화하며 안쪽으로 나아가자';
+
+      state.churuItems = [
+        { id: 'a_churu1', x: 420, collected: false },
+        { id: 'a_churu2', x: 1120, collected: false },
+        { id: 'a_churu3', x: 1940, collected: false },
+        { id: 'a_churu4', x: 2800, collected: false }
+      ];
+
+      state.interactables = [
+        {
+          id: 'cat_abandoned',
+          name: '버림받은 고양이',
+          x: 640,
+          width: 80,
+          onInteract: () => {
+            sfxMeow();
+            state.alleyTalked.abandoned = true;
+            startDialogue([
+              { speaker: '주인에게 버림받은 고양이', portrait: 'ABANDONED', text: '야옹... 넌 따뜻한 집 냄새가 나네. 부럽다...' },
+              { speaker: '주인에게 버림받은 고양이', portrait: 'ABANDONED', text: '나도 원래는 집이 있었어. 주인이 드라이브 가자고 차에 태우더니, 이 추운 골목에 내려놓고 가버렸지. 혹시 다시 올까 봐 여기서 계속 기다리고 있어.' },
+              { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '(가슴이 먹먹해진다...) 이렇게 추운 겨울에 혼자 버려졌다니... 꼭 따뜻하게 지낼 곳이 생겼으면 좋겠어.' }
+            ], checkAlleyProgress);
+          }
+        },
+        {
+          id: 'cat_runaway',
+          name: '가출한 고양이',
+          x: 1520,
+          width: 80,
+          onInteract: () => {
+            sfxMeow();
+            state.alleyTalked.runaway = true;
+            startDialogue([
+              { speaker: '가출한 고양이', portrait: 'RUNAWAY', text: '에취! 킁... 바깥세상이 자유로울 줄 알고 열려 있는 창문 틈으로 몰래 나왔는데...' },
+              { speaker: '가출한 고양이', portrait: 'RUNAWAY', text: '막상 나와보니 눈은 차갑고 배도 너무 고파. 집으로 돌아가는 길을 잃어버렸어...' },
+              { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '길 잃은 고양이들이 안전하게 쉴 수 있는 공간이 있다면 얼마나 좋을까...' }
+            ], checkAlleyProgress);
+          }
+        },
+        {
+          id: 'cat_kitten',
+          name: '어미를 잃은 새끼 고양이',
+          x: 2400,
+          width: 75,
+          onInteract: () => {
+            sfxMeow();
+            state.alleyTalked.kitten = true;
+            startDialogue([
+              { speaker: '어미를 잃은 새끼 고양이', portrait: 'KITTEN', text: '삐약... 야옹... 엄마가 먹을 걸 구하러 간다고 했는데 며칠째 돌아오지 않아...' },
+              { speaker: '어미를 잃은 새끼 고양이', portrait: 'KITTEN', text: '깜빡거리는 가로등 밑이 너무 무섭고 추워. 붕어빵 가게 앞은 조금 따뜻한데...' },
+              { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '작고 여린 아기 고양이구나... 내가 인간으로 돌아가면 반드시 너희를 도와줄 방법을 찾을게!' }
+            ], checkAlleyProgress);
+          }
+        },
+        {
+          id: 'ghost_cat',
+          name: '투명 고양이',
+          x: 3420,
+          width: 95,
+          onInteract: () => {
+            if (!state.dogChaseCleared) {
+              triggerDogChaseIntro();
+              return;
+            }
+            triggerEmotionalReunion();
+          }
+        }
+      ];
+
+      startDialogue([
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '우와... 밖에는 눈이 정말 많이 쌓여 있네. 담장 위도 하얗고, 가로등이 깜빡거려.' },
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '골목이 꽤 길어 보여. 저기 붕어빵 가게도 보이네! 골목에 있는 고양이들에게 말을 걸어보자.' }
+      ]);
+    }
+
+    function checkAlleyProgress() {
+      const count = Object.values(state.alleyTalked).filter(Boolean).length;
+      if (count >= 3 && !state.dogChaseCleared) {
+        document.getElementById('questText').textContent = '골목 더 깊은 곳(오른쪽)으로 계속 이동하자!';
+      } else if (!state.dogChaseCleared) {
+        document.getElementById('questText').textContent = `골목 고양이들과 대화하기 (${count}/3) 후 오른쪽으로 이동`;
+      }
+    }
+
+    function triggerIceSlipIntro() {
+      const pName = state.playerName;
+      startDialogue([
+        { speaker: '시스템', portrait: 'SYS', text: '길바닥에 밤새 얼어붙은 투명한 빙판길이 길게 이어져 있다!' },
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '으앗, 바닥이 꽁꽁 얼어서 너무 미끄러워! 발톱에 힘을 주고 중심을 잘 잡아야 해!' }
+      ], () => {
+        openMinigame('SLIP');
+      });
+    }
+
+    function triggerScratchDodgeIntro() {
+      const pName = state.playerName;
+      sfxClawWarning();
+      startDialogue([
+        { speaker: '영역 고양이', portrait: 'ABANDONED', text: '하악—!! 캬아악! 여긴 내 구역이야, 낯선 고양이는 저리 비켜!' },
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '화들짝! 영역 다툼을 하려는 건가 봐! 날카로운 앞발 할퀴기를 좌우로 재빨리 피하자!' }
+      ], () => {
+        openMinigame('SCRATCH');
+      });
+    }
+
+    function triggerDogChaseIntro() {
+      const pName = state.playerName;
+      startDialogue([
+        { speaker: '골목 강아지들', portrait: 'SYS', text: '왈! 왈왈!! 멍멍!! (골목 모퉁이에서 사나운 강아지 무리가 나타났다!)' },
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '으악! 강아지들이 쫓아온다!! 잡히기 전에 전속력으로 도망쳐야 해!' }
+      ], () => {
+        openMinigame('DOGS');
+      });
+    }
+
+    function triggerEmotionalReunion() {
+      const pName = state.playerName;
+      sfxMeow();
+      startDialogue([
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '어...? 저기 가로등 불빛 아래에... 몸이 투명하게 빛나는 고양이가 앉아 있어...' },
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '잠깐만... 저 무늬, 저 눈빛... 설마... 너야?!' },
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '너 왜 이렇게 추운 곳에 있어.' },
+        { speaker: '투명 고양이', portrait: 'GHOST', text: '집사 기다리고 있었지. 츄르 많이 먹어서 미안..' },
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '아니야, 너랑 같이 살면서 얼마나... 좋았는데... 왜... 아팠으면 말을 하지...' },
+        { speaker: '투명 고양이', portrait: 'GHOST', text: '내가 아픈 걸 알면 병원에 가야 하고, 병원에 가면 집사와 함께 있을 수 있는 시간이 줄잖아...' },
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '바보야... 그런 게 어디 있어... 난 네가 곁에 있는 것만으로도 세상에서 제일 행복했는데...' },
+        { speaker: '투명 고양이', portrait: 'GHOST', text: `울지 마, ${pName}. 이렇게 다시 만나서 집사 얼굴을 볼 수 있어서 나는 정말 다행이야.` },
+        { speaker: '묘(猫)신', portrait: 'GOD', text: '거기까지다. 이승과 저승의 경계가 흐려지고 있구나.' },
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '누구세요?! 제발 부탁입니다, 저를 이 아이와 조금만 더 함께 있게 해주세요!' },
+        { speaker: '묘(猫)신', portrait: 'GOD', text: '안타깝지만 너는 아직 이승에서 살아가야 할 시간이 남아 있는 인간이다. 아직은 너희가 함께할 수 없느니라.' },
+        { speaker: '묘(猫)신', portrait: 'GOD', text: '이 하룻밤의 기적도, 사실 이 아이가 내게 간절히 빌어 허락된 단 한 번의 만남이었지...' }
+      ], () => {
+        startFlashbackScene();
+      });
+    }
+
+    function startFlashbackScene() {
+      const pName = state.playerName;
+      const gTitle = state.gender === 'female' ? '누나' : '형';
+      state.screen = 'FLASHBACK';
+      document.getElementById('chapterTag').textContent = 'MEMORY // 투명고양이 과거 회상';
+      document.getElementById('questText').textContent = '투명 고양이가 품고 있던 따뜻한 지난날의 기억...';
+
+      startDialogue([
+        { speaker: '과거 회상 // 투명 고양이', portrait: 'GHOST', text: `기억나, ${pName}? 처음 집으로 오던 날, ${gTitle} 품에 안겨 잠들었던 따뜻한 오후...` },
+        { speaker: '과거 회상 // 투명 고양이', portrait: 'GHOST', text: '창가 햇살이 내려앉을 때마다 턱 밑을 살살 긁어주던 손길, 츄르를 내밀며 웃어주던 목소리가 아직도 선명해.' },
+        { speaker: '과거 회상 // 고양이', portrait: 'GHOST', text: `묘(猫)신님... 제발 부탁드려요. 우리 ${pName} 집사를 단 한 번만이라도 다시 만나게 해주세요.` },
+        { speaker: '과거 회상 // 고양이', portrait: 'GHOST', text: '제가 갑자기 떠나서 집사가 매일 밤 혼자 울고 있어요. 마지막 인사도 제대로 못 했단 말이에요...' },
+        { speaker: '과거 회상 // 묘(猫)신', portrait: 'GOD', text: '허허, 이토록 집사를 아끼는 간절하고 귀여운 고양이로구나. 그 마음이 참으로 기특하다.' },
+        { speaker: '과거 회상 // 묘(猫)신', portrait: 'GOD', text: '좋다. 눈 내리는 겨울밤, 너희가 다시 만날 기회를 주마. 단, 한 가지 조건이 있다.' },
+        { speaker: '과거 회상 // 묘(猫)신', portrait: 'GOD', text: '네 집사 역시 고양이의 모습이 된 상태로만 너를 만날 수 있을 것이다. 그래도 괜찮겠느냐?' },
+        { speaker: '과거 회상 // 고양이', portrait: 'GHOST', text: '네! 어떤 모습이든 상관없어요. 감사합니다, 묘(猫)신님...!' },
+        { speaker: '투명 고양이', portrait: 'GHOST', text: `이제 정말 돌아갈 시간이야, ${pName}. 내 몫까지 꼭 행복하게 잘 지내야 해. 약속해 줘!` },
+        { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '응... 약속할게. 절대 잊지 않을게, 고마워... 정말 사랑해...' }
+      ], () => {
+        setupHumanRoomScene();
+      });
+    }
+
+    function setupHumanRoomScene() {
+      const pName = state.playerName;
+      state.screen = 'HUMAN_ROOM';
+      state.worldWidth = 1100;
+      state.player.x = 240;
+      state.player.facing = 1;
+      state.player.form = 'HUMAN';
+
+      playBgmTrack('BASIC');
+      document.getElementById('chapterTag').textContent = 'CHAPTER 03 // 겨울잠에서 깨어난 아침';
+      document.getElementById('questText').textContent = '집 안을 둘러보고 창밖(오른쪽)으로 새로운 다짐을 하자';
+
+      state.churuItems = [];
+      state.interactables = [
+        {
+          id: 'human_memory',
+          name: '고양이 사진과 방울',
+          x: 520,
+          width: 80,
+          onInteract: () => {
+            startDialogue([
+              { speaker: pName, portrait: 'HUMAN', text: '꿈이 아니었어... 네가 나에게 마지막 인사를 건네려고 찾아와 준 거였구나.' },
+              { speaker: pName, portrait: 'HUMAN', text: '골목에서 만났던 버림받은 고양이, 길 잃은 고양이, 아기 고양이가 계속 눈에 밟혀...' }
+            ]);
+          }
+        },
+        {
+          id: 'open_shelter_door',
+          name: '새로운 시작의 문',
+          x: 920,
+          width: 90,
+          onInteract: () => {
+            startDialogue([
+              { speaker: pName, portrait: 'HUMAN', text: '그래, 결심했어! 네가 나에게 남겨준 이 따뜻한 마음을 세상의 다른 고양이들에게도 나눠줄래.' },
+              { speaker: pName, portrait: 'HUMAN', text: '갈 곳 없는 아이들이 추운 겨울을 혼자 견디지 않도록... 내가 직접 「유기묘 센터」를 만들자!' }
+            ], () => {
+              setupShelterScene();
+            });
+          }
+        }
+      ];
+
+      startDialogue([
+        { speaker: '시스템', portrait: 'SYS', text: '따스한 아침 햇살이 창문을 비추며 길고 길었던 겨울잠에서 깨어났다.' },
+        { speaker: pName, portrait: 'HUMAN', text: '하아... 다시 인간의 모습으로 돌아왔구나. 손도, 목소리도 원래대로야...' },
+        { speaker: pName, portrait: 'HUMAN', text: '보고 싶어... 네가 너무 그리워. 하지만 네가 마지막에 해준 말, 꼭 지킬 거야.' }
+      ]);
+    }
+
+    function setupShelterScene() {
+      const pName = state.playerName;
+      state.screen = 'SHELTER';
+      state.worldWidth = 1350;
+      state.player.x = 180;
+      state.player.facing = 1;
+      state.player.form = 'HUMAN';
+
+      playBgmTrack('BASIC');
+      document.getElementById('chapterTag').textContent = 'CHAPTER 04 // 따스한 유기묘 센터';
+      document.getElementById('questText').textContent = '유기묘 센터의 아이들을 바라보며 오른쪽 테라스로 걸어가자';
+
+      state.interactables = [
+        {
+          id: 'shelter_window',
+          name: '햇살 가득한 테라스',
+          x: 1160,
+          width: 110,
+          onInteract: () => {
+            startDialogue([
+              { speaker: pName, portrait: 'HUMAN', text: '다들 잘 지내는 모양이네. 네가 남긴 온기가 이곳에 가득해.' },
+              { speaker: pName, portrait: 'HUMAN', text: '이제 나도 너를 꼭 안고, 조용히 눈을 감으며 포근한 겨울잠에 들어볼게...' }
+            ], () => {
+              startEndingHugAndFade();
+            });
+          }
+        }
+      ];
+
+      startDialogue([
+        { speaker: '시스템', portrait: 'SYS', text: `그날 이후, ${pName}(은)는 골목의 아이들을 구조하여 포근한 「유기묘 센터」를 세웠다.` },
+        { speaker: pName, portrait: 'HUMAN', text: '다들 잘 지내는 모양이네' },
+        { speaker: pName, portrait: 'HUMAN', text: '따뜻한 쿠션 위에서 곤히 쉬고 있는 아이들을 보니 마음이 놓여. 오른쪽 테라스로 나가볼까.' }
+      ]);
+    }
+
+    let endingSleepAlpha = 0;
+    let endingEyelidClose = 0;
+    let endingFadingToDark = false;
+
+    function startEndingHugAndFade() {
+      const pName = state.playerName;
+      state.screen = 'REUNION';
+      state.worldWidth = viewW;
+      state.cameraX = 0;
+      endingSleepAlpha = 0;
+      endingEyelidClose = 0;
+      endingFadingToDark = false;
+
+      // 엔딩 도달 시 타임어택 모드 해금 저장
+      timeAttackUnlocked = true;
+      saveTimeAttackUnlocked();
+      syncTitleTimeAttackButton();
+
+      playBgmTrack('ENDING');
+      document.getElementById('mobileControls').classList.add('hidden');
+      document.getElementById('chapterTag').textContent = 'ENDING // 따뜻한 포옹과 겨울잠';
+      document.getElementById('questText').textContent = '고양이를 꼭 안은 채 눈을 감으며...';
+
+      sfxReunionHug();
+      setTimeout(() => {
+        startDialogue([
+          { speaker: pName, portrait: 'HUMAN', text: '따뜻하다... 네가 내 품에 꼭 안겨 있어.' },
+          { speaker: '반려묘', portrait: 'GHOST', text: `${pName} 주인…. 보고싶을꺼야. 이제 편안하게 눈을 감아도 돼.` },
+          { speaker: pName, portrait: 'HUMAN', text: '응... 잘 자, 내 사랑스러운 고양이. 언제나 함께야...' }
+        ], () => {
+          endingFadingToDark = true;
+          document.getElementById('hudLayer').classList.add('hidden');
+          const fadeTimer = setInterval(() => {
+            endingEyelidClose = Math.min(1, endingEyelidClose + 0.014);
+            endingSleepAlpha = Math.min(1, endingSleepAlpha + 0.011);
+            if (endingSleepAlpha >= 1) {
+              clearInterval(fadeTimer);
+              document.getElementById('endingModal').classList.remove('hidden');
+            }
+          }, 45);
+        });
+      }, 500);
+    }
+
+    // =========================================================================
+    // 6. 4종 고난도 미니게임 & 타임어택 기록 측정 시스템
+    // =========================================================================
+    let mgInterval = null;
+    let mgCountdownTimer = null;
+    let mgActiveStartTime = 0;
+
+    function openMinigame(type, options = {}) {
+      const isTimeAttack = Boolean(options.isTimeAttack);
+      clearInterval(mgCountdownTimer);
+      clearInterval(mgInterval);
+
+      state.minigame.active = true;
+      state.minigame.countingDown = true;
+      state.minigame.isTimeAttack = isTimeAttack;
+      state.minigame.elapsed = 0;
+      state.minigame.type = type;
+
+      playBgmTrack(`MG_${type}`, true);
+
+      document.getElementById('mobileControls').classList.add('hidden');
+      document.getElementById('dialogueBox').classList.add('hidden');
+      document.getElementById('timeAttackModal').classList.add('hidden');
+      document.getElementById('titleScreen').classList.add('hidden');
+
+      const modalEl = document.getElementById('minigameModal');
+      modalEl.classList.remove('hidden');
+      modalEl.style.display = 'flex';
+
+      const abortBtn = document.getElementById('mgAbortTimeAttackBtn');
+      if (isTimeAttack) {
+        abortBtn.classList.remove('hidden');
+      } else {
+        abortBtn.classList.add('hidden');
+      }
+
+      const mashHint = document.getElementById('mgMashHint');
+      const actionCtrls = document.getElementById('mgActionControls');
+
+      if (type === 'DOOR') {
+        state.minigame.progress = 15;
+        state.minigame.timeLeft = 6.2;
+        state.minigame.maxTime = 6.2;
+        state.minigame.decayRate = 18.0;
+        state.minigame.gainPerMash = 6.6;
+
+        document.getElementById('mgTag').textContent = isTimeAttack ? 'TIME ATTACK // 01' : 'MINI-GAME // 01';
+        document.getElementById('mgTitle').textContent = '무거운 현관문 밀어 열기';
+        document.getElementById('mgDesc').textContent = '작은 삼색 고양이의 힘으로 틈을 벌려 문을 열자!';
+        mashHint.classList.remove('hidden');
+        actionCtrls.classList.add('hidden');
+        actionCtrls.classList.remove('grid');
+      } else if (type === 'SLIP') {
+        state.minigame.progress = 10;
+        state.minigame.timeLeft = 8.0;
+        state.minigame.maxTime = 8.0;
+        state.minigame.balancePos = 50;
+        state.minigame.balanceVel = 2.2;
+        state.minigame.safeHalfWidth = 16;
+
+        document.getElementById('mgTag').textContent = isTimeAttack ? 'TIME ATTACK // 02' : 'MINI-GAME // 02';
+        document.getElementById('mgTitle').textContent = '빙판길 미끄러지지 않기!';
+        document.getElementById('mgDesc').textContent = '좌우 버튼을 눌러 발바닥 마커를 중앙 안전 구역 안에 유지하자!';
+        mashHint.classList.add('hidden');
+        actionCtrls.classList.remove('hidden');
+        actionCtrls.classList.add('grid');
+        document.getElementById('mgLeftBtn').textContent = '◀ 왼쪽 중심 잡기';
+        document.getElementById('mgRightBtn').textContent = '오른쪽 중심 잡기 ▶';
+      } else if (type === 'SCRATCH') {
+        state.minigame.progress = 0;
+        state.minigame.timeLeft = 9.2;
+        state.minigame.maxTime = 9.2;
+        state.minigame.round = 1;
+        state.minigame.maxRounds = 4;
+        state.minigame.attackSide = Math.random() < 0.5 ? 'LEFT' : 'RIGHT';
+        state.minigame.attackTimer = 1.2;
+        state.minigame.attackInterval = 1.2;
+        state.minigame.playerDodgeSide = 'CENTER';
+
+        document.getElementById('mgTag').textContent = isTimeAttack ? 'TIME ATTACK // 03' : 'MINI-GAME // 03';
+        document.getElementById('mgTitle').textContent = '고양이 할퀴기 피하기!';
+        document.getElementById('mgDesc').textContent = '느낌표(!)가 뜬 방향의 반대쪽으로 재빨리 피하자! (4회 회피)';
+        mashHint.classList.add('hidden');
+        actionCtrls.classList.remove('hidden');
+        actionCtrls.classList.add('grid');
+        document.getElementById('mgLeftBtn').textContent = '◀ 왼쪽으로 회피';
+        document.getElementById('mgRightBtn').textContent = '오른쪽으로 회피 ▶';
+      } else if (type === 'DOGS') {
+        state.minigame.progress = 15;
+        state.minigame.timeLeft = 6.2;
+        state.minigame.maxTime = 6.2;
+        state.minigame.decayRate = 20.0;
+        state.minigame.gainPerMash = 6.8;
+
+        document.getElementById('mgTag').textContent = isTimeAttack ? 'TIME ATTACK // 04' : 'MINI-GAME // 04';
+        document.getElementById('mgTitle').textContent = '골목 강아지들로부터 도망치기!';
+        document.getElementById('mgDesc').textContent = '뒤쫓아오는 사나운 강아지들을 전력 질주로 따돌리자!';
+        mashHint.classList.remove('hidden');
+        actionCtrls.classList.add('hidden');
+        actionCtrls.classList.remove('grid');
+      }
+
+      updateMinigameUI();
+      renderMinigameCanvas();
+
+      const overlay = document.getElementById('mgCountdownOverlay');
+      const numEl = document.getElementById('mgCountdownNum');
+      overlay.classList.remove('hidden');
+
+      let count = 3;
+      numEl.textContent = String(count);
+      numEl.classList.remove('animate-count-pop');
+      void numEl.offsetWidth;
+      numEl.classList.add('animate-count-pop');
+      sfxCountdownTick(false);
+
+      mgCountdownTimer = setInterval(() => {
+        count--;
+        if (count > 0) {
+          numEl.textContent = String(count);
+          numEl.classList.remove('animate-count-pop');
+          void numEl.offsetWidth;
+          numEl.classList.add('animate-count-pop');
+          sfxCountdownTick(false);
+        } else if (count === 0) {
+          numEl.textContent = 'START!';
+          numEl.classList.remove('animate-count-pop');
+          void numEl.offsetWidth;
+          numEl.classList.add('animate-count-pop');
+          sfxCountdownTick(true);
+        } else {
+          clearInterval(mgCountdownTimer);
+          overlay.classList.add('hidden');
+          state.minigame.countingDown = false;
+          mgActiveStartTime = performance.now();
+          if (state.minigame.type === 'SCRATCH') {
+            sfxClawWarning();
+          }
+          startMinigameLoop();
+        }
+      }, 850);
+    }
+
+    function hideMinigameModal() {
+      const modalEl = document.getElementById('minigameModal');
+      modalEl.classList.add('hidden');
+      modalEl.style.display = '';
+      document.getElementById('mgCountdownOverlay').classList.add('hidden');
+    }
+
+    function abortTimeAttackMinigame() {
+      clearInterval(mgInterval);
+      clearInterval(mgCountdownTimer);
+      state.minigame.active = false;
+      state.minigame.countingDown = false;
+      state.minigame.isTimeAttack = false;
+      hideMinigameModal();
+      stopSynthBgm();
+      stopAllCustomAudio();
+      currentBgmTrack = null;
+      renderTimeAttackModal();
+      document.getElementById('timeAttackModal').classList.remove('hidden');
+    }
+
+    function startMinigameLoop() {
+      clearInterval(mgInterval);
+      mgInterval = setInterval(() => {
+        if (!state.minigame.active || state.minigame.countingDown) return;
+
+        const dt = 0.05;
+        state.minigame.elapsed = Math.max(0, (performance.now() - mgActiveStartTime) / 1000);
+        state.minigame.timeLeft = Math.max(0, state.minigame.timeLeft - dt);
+
+        if (state.minigame.type === 'DOOR' || state.minigame.type === 'DOGS') {
+          state.minigame.progress = Math.max(0, state.minigame.progress - state.minigame.decayRate * dt);
+          if (state.minigame.progress >= 100) {
+            finishMinigame(true);
+            return;
+          }
+          if (state.minigame.timeLeft <= 0) {
+            finishMinigame(false);
+            return;
+          }
+        } else if (state.minigame.type === 'SLIP') {
+          const wobble = (Math.random() - 0.5) * 2.4;
+          state.minigame.balanceVel += wobble * 0.36;
+          if (Math.abs(state.minigame.balanceVel) < 1.35) {
+            state.minigame.balanceVel = (state.minigame.balanceVel >= 0 ? 1 : -1) * 1.65;
+          }
+          state.minigame.balancePos += state.minigame.balanceVel;
+
+          const distFromCenter = Math.abs(state.minigame.balancePos - 50);
+          if (distFromCenter <= state.minigame.safeHalfWidth) {
+            state.minigame.progress = Math.min(100, state.minigame.progress + 18 * dt);
+          } else {
+            state.minigame.progress = Math.max(0, state.minigame.progress - 23 * dt);
+          }
+
+          if (state.minigame.balancePos <= 2 || state.minigame.balancePos >= 98) {
+            finishMinigame(false);
+            return;
+          }
+          if (state.minigame.progress >= 100) {
+            finishMinigame(true);
+            return;
+          }
+          if (state.minigame.timeLeft <= 0) {
+            finishMinigame(state.minigame.progress >= 85);
+            return;
+          }
+        } else if (state.minigame.type === 'SCRATCH') {
+          state.minigame.attackTimer -= dt;
+
+          if (state.minigame.attackTimer <= 0) {
+            sfxClawSwipe();
+            const safeDir = state.minigame.attackSide === 'LEFT' ? 'RIGHT' : 'LEFT';
+            if (state.minigame.playerDodgeSide === safeDir) {
+              sfxDialogue();
+              state.minigame.round++;
+              state.minigame.progress = Math.min(100, ((state.minigame.round - 1) / state.minigame.maxRounds) * 100);
+              if (state.minigame.round > state.minigame.maxRounds) {
+                finishMinigame(true);
+                return;
+              }
+              state.minigame.attackSide = Math.random() < 0.5 ? 'LEFT' : 'RIGHT';
+              state.minigame.attackInterval = Math.max(0.82, 1.2 - (state.minigame.round - 1) * 0.12);
+              state.minigame.attackTimer = state.minigame.attackInterval;
+              state.minigame.playerDodgeSide = 'CENTER';
+              sfxClawWarning();
+            } else {
+              finishMinigame(false);
+              return;
+            }
+          }
+
+          if (state.minigame.timeLeft <= 0) {
+            finishMinigame(false);
+            return;
+          }
+        }
+
+        updateMinigameUI();
+        renderMinigameCanvas();
+      }, 50);
+    }
+
+    function handleMinigameMainTap() {
+      if (!state.minigame.active || state.minigame.countingDown) return;
+      if (state.minigame.type === 'DOOR' || state.minigame.type === 'DOGS') {
+        sfxMash();
+        state.minigame.progress = Math.min(100, state.minigame.progress + state.minigame.gainPerMash);
+        updateMinigameUI();
+        renderMinigameCanvas();
+        if (state.minigame.progress >= 100) {
+          finishMinigame(true);
+        }
+      }
+    }
+
+    function handleMinigameDirection(dir) {
+      if (!state.minigame.active || state.minigame.countingDown) return;
+      if (state.minigame.type === 'SLIP') {
+        sfxMash();
+        const impulse = dir === 'LEFT' ? -9.5 : 9.5;
+        state.minigame.balancePos = Math.max(3, Math.min(97, state.minigame.balancePos + impulse));
+        state.minigame.balanceVel = dir === 'LEFT' ? -1.45 : 1.45;
+        renderMinigameCanvas();
+      } else if (state.minigame.type === 'SCRATCH') {
+        sfxMash();
+        state.minigame.playerDodgeSide = dir;
+        renderMinigameCanvas();
+      }
+    }
+
+    function updateMinigameUI() {
+      document.getElementById('mgElapsedText').textContent = `기록: ${state.minigame.elapsed.toFixed(2)}초`;
+      document.getElementById('mgTimerText').textContent = `남은 시간: ${state.minigame.timeLeft.toFixed(1)}초`;
+      document.getElementById('mgProgressBar').style.width = `${state.minigame.progress}%`;
+    }
+
+    function renderMinigameCanvas() {
+      const w = mgCanvas.width;
+      const h = mgCanvas.height;
+      mgCtx.clearRect(0, 0, w, h);
+
+      if (state.minigame.type === 'DOOR') {
+        mgCtx.fillStyle = '#291d18';
+        mgCtx.fillRect(0, 0, w, h);
+        mgCtx.fillStyle = '#451a03';
+        mgCtx.fillRect(0, 115, w, 35);
+
+        const gap = (state.minigame.progress / 100) * 110;
+        mgCtx.fillStyle = '#78350f';
+        mgCtx.fillRect(190, 15, 110, 100);
+        mgCtx.fillStyle = '#0f172a';
+        mgCtx.fillRect(195, 20, gap, 95);
+        mgCtx.fillStyle = '#bae6fd';
+        for (let i = 0; i < 8; i++) {
+          if ((i * 15) < gap) {
+            mgCtx.fillRect(198 + (i * 13) % Math.max(10, gap), 30 + (i * 19) % 75, 4, 4);
+          }
+        }
+        mgCtx.fillStyle = '#92400e';
+        mgCtx.fillRect(195 + gap, 20, Math.max(8, 100 - gap), 95);
+
+        const pushX = 165 + gap * 0.4 + Math.sin(Date.now() * 0.04) * 3;
+        drawCalicoCat(mgCtx, pushX, 115, 2.8, 1, Date.now() * 0.05, 1);
+
+      } else if (state.minigame.type === 'SLIP') {
+        mgCtx.fillStyle = '#0f172a';
+        mgCtx.fillRect(0, 0, w, h);
+        mgCtx.fillStyle = '#22d3ee';
+        mgCtx.fillRect(0, 112, w, 38);
+        mgCtx.fillStyle = '#e0f2fe';
+        mgCtx.fillRect(0, 112, w, 6);
+
+        const barX = 40;
+        const barW = 280;
+        mgCtx.fillStyle = '#1e293b';
+        mgCtx.fillRect(barX, 20, barW, 20);
+        mgCtx.strokeStyle = '#64748b';
+        mgCtx.strokeRect(barX, 20, barW, 20);
+
+        const safeW = (state.minigame.safeHalfWidth * 2 / 100) * barW;
+        mgCtx.fillStyle = 'rgba(34, 197, 94, 0.55)';
+        mgCtx.fillRect(barX + barW / 2 - safeW / 2, 20, safeW, 20);
+
+        const cursorX = barX + (state.minigame.balancePos / 100) * barW;
+        mgCtx.fillStyle = '#fbbf24';
+        mgCtx.fillRect(cursorX - 4, 16, 8, 28);
+
+        const tilt = (state.minigame.balancePos - 50) * 0.025;
+        mgCtx.save();
+        mgCtx.translate(w / 2 + (state.minigame.balancePos - 50) * 1.4, 112);
+        mgCtx.rotate(tilt);
+        drawCalicoCat(mgCtx, 0, 0, 2.8, 1, Date.now() * 0.04, 1);
+        mgCtx.restore();
+
+      } else if (state.minigame.type === 'SCRATCH') {
+        mgCtx.fillStyle = '#111827';
+        mgCtx.fillRect(0, 0, w, h);
+        mgCtx.fillStyle = '#334155';
+        mgCtx.fillRect(0, 118, w, 32);
+
+        mgCtx.fillStyle = '#fbbf24';
+        mgCtx.font = 'bold 13px DungGeunMo, monospace';
+        mgCtx.fillText(`ROUND ${Math.min(state.minigame.round, state.minigame.maxRounds)} / ${state.minigame.maxRounds}`, 14, 22);
+
+        drawStrayCat(mgCtx, w / 2 + 12, 72, 'abandoned', Date.now() * 0.05);
+
+        const warnX = state.minigame.attackSide === 'LEFT' ? 40 : w / 2 + 15;
+        const warnW = w / 2 - 55;
+        const urgency = 1 - (state.minigame.attackTimer / state.minigame.attackInterval);
+
+        mgCtx.fillStyle = `rgba(244, 63, 94, ${0.18 + urgency * 0.45})`;
+        mgCtx.fillRect(warnX, 34, warnW, 84);
+        mgCtx.strokeStyle = '#f43f5e';
+        mgCtx.lineWidth = 2;
+        mgCtx.strokeRect(warnX, 34, warnW, 84);
+
+        mgCtx.fillStyle = '#fda4af';
+        mgCtx.font = 'bold 16px DungGeunMo, monospace';
+        mgCtx.textAlign = 'center';
+        mgCtx.fillText('! 할퀴기 경고 !', warnX + warnW / 2, 62);
+        mgCtx.textAlign = 'left';
+
+        let catX = w / 2;
+        if (state.minigame.playerDodgeSide === 'LEFT') catX = 95;
+        if (state.minigame.playerDodgeSide === 'RIGHT') catX = w - 95;
+        drawCalicoCat(mgCtx, catX, 118, 2.7, state.minigame.playerDodgeSide === 'LEFT' ? -1 : 1, Date.now() * 0.05, 1);
+
+      } else {
+        mgCtx.fillStyle = '#0f172a';
+        mgCtx.fillRect(0, 0, w, h);
+        mgCtx.fillStyle = '#334155';
+        mgCtx.fillRect(0, 65, w, 50);
+        mgCtx.fillStyle = '#f8fafc';
+        mgCtx.fillRect(0, 60, w, 7);
+        mgCtx.fillStyle = '#1e293b';
+        mgCtx.fillRect(0, 115, w, 35);
+
+        const scroll = (Date.now() * 0.42) % 180;
+        mgCtx.fillStyle = '#64748b';
+        mgCtx.fillRect(w - scroll, 25, 6, 90);
+        mgCtx.fillRect(w - scroll - 180, 25, 6, 90);
+
+        const dogX = 105 - (state.minigame.progress / 100) * 70 + Math.sin(Date.now() * 0.035) * 5;
+        drawRunningDog(mgCtx, dogX, 115, Date.now() * 0.07, '#92400e');
+        drawRunningDog(mgCtx, dogX - 36, 118, Date.now() * 0.07 + 2, '#475569');
+
+        const catX = 215 + (state.minigame.progress / 100) * 65;
+        drawCalicoCat(mgCtx, catX, 115, 2.7, 1, Date.now() * 0.09, 1);
+      }
+    }
+
+    function drawRunningDog(c, x, y, frame, color) {
+      c.save();
+      c.translate(Math.round(x), Math.round(y));
+      c.scale(2.8, 2.8);
+      const bob = Math.sin(frame) * 1.5;
+      c.fillStyle = color;
+      c.fillRect(-8, -11 + bob, 16, 8);
+      c.fillRect(-7, -3 - bob, 3, 3);
+      c.fillRect(5, -3 + bob, 3, 3);
+      c.fillRect(4, -17 + bob, 9, 8);
+      c.fillRect(4, -20 + bob, 3, 3);
+      c.fillStyle = '#ef4444';
+      c.fillRect(10, -12 + bob, 3, 2);
+      c.fillStyle = '#ffffff';
+      c.fillRect(9, -15 + bob, 2, 2);
+      c.restore();
+    }
+
+    function evaluateBestTime(type, clearTimeSec) {
+      const rounded = Number(clearTimeSec.toFixed(2));
+      const prevBest = bestTimes[type];
+      const isNewBest = (typeof prevBest !== 'number') || (rounded < prevBest);
+      if (isNewBest) {
+        bestTimes[type] = rounded;
+        saveBestTimes(bestTimes);
+        lastRenewedType = type;
+      }
+      return { rounded, isNewBest, best: bestTimes[type] };
+    }
+
+    function finishMinigame(success) {
+      const pName = state.playerName;
+      const mgType = state.minigame.type;
+      const isTimeAttack = state.minigame.isTimeAttack;
+      const finalElapsed = Math.max(0.01, (performance.now() - mgActiveStartTime) / 1000);
+
+      clearInterval(mgInterval);
+      clearInterval(mgCountdownTimer);
+      state.minigame.active = false;
+      state.minigame.countingDown = false;
+      state.minigame.isTimeAttack = false;
+      hideMinigameModal();
+
+      if (success) {
+        const recordResult = evaluateBestTime(mgType, finalElapsed);
+        if (recordResult.isNewBest) {
+          sfxNewBest();
+          showToast(
+            `★ 최단 기록 갱신! (${MINIGAME_META[mgType].title})`,
+            `클리어 ${recordResult.rounded.toFixed(2)}초 — 새로운 BEST 기록 달성!`
+          );
+        } else {
+          sfxSuccess();
+          showToast(
+            `클리어! (${MINIGAME_META[mgType].title})`,
+            `클리어 기록: ${recordResult.rounded.toFixed(2)}초 (최단: ${recordResult.best.toFixed(2)}초)`
+          );
+        }
+
+        if (isTimeAttack) {
+          stopSynthBgm();
+          stopAllCustomAudio();
+          currentBgmTrack = null;
+          if (state.screen === 'TITLE') {
+            document.getElementById('titleScreen').classList.remove('hidden');
+          }
+          renderTimeAttackModal();
+          document.getElementById('timeAttackModal').classList.remove('hidden');
+          return;
+        }
+
+        playBgmTrack('BASIC');
+        if (mgType === 'DOOR') {
+          startDialogue([
+            { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: `끼익— 덜컹! ${recordResult.rounded.toFixed(2)}초 만에 문을 열었어! 이제 눈 내리는 골목으로 나가보자!` }
+          ], () => {
+            setupAlleyScene();
+          });
+        } else if (mgType === 'SLIP') {
+          state.iceSlipCleared = true;
+          startDialogue([
+            { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '휴~ 아슬아슬하게 넘어지지 않고 빙판길을 건넜어! 계속 골목 안쪽으로 가보자.' }
+          ]);
+        } else if (mgType === 'SCRATCH') {
+          state.scratchDodgeCleared = true;
+          startDialogue([
+            { speaker: '영역 고양이', portrait: 'ABANDONED', text: '흥, 꽤 재빠른 녀석이네... 이번만 지나가게 해주지.' },
+            { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '다행히 다치지 않고 무사히 피했어! 조금만 더 가면 골목 끝이야.' }
+          ]);
+        } else {
+          state.dogChaseCleared = true;
+          document.getElementById('questText').textContent = '골목 끝 가로등 아래에 있는 투명 고양이에게 다가가자!';
+          startDialogue([
+            { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '헥, 헥... 휴! 강아지들을 완전히 따돌렸어!' },
+            { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '저기 골목 가장 안쪽 가로등 아래... 은은하게 빛나는 고양이가 보여! 얼른 가보자!' }
+          ]);
+        }
+      } else {
+        sfxFail();
+
+        if (isTimeAttack) {
+          showToast('기록 실패 // 시간 초과 또는 중심 이탈', '다시 도전해 최단 기록을 세워보자!');
+          stopSynthBgm();
+          stopAllCustomAudio();
+          currentBgmTrack = null;
+          if (state.screen === 'TITLE') {
+            document.getElementById('titleScreen').classList.remove('hidden');
+          }
+          renderTimeAttackModal();
+          document.getElementById('timeAttackModal').classList.remove('hidden');
+          return;
+        }
+
+        state.churu = Math.max(0, state.churu - 1);
+        updateHud();
+
+        if (state.churu === 0) {
+          setTimeout(() => {
+            sfxChuru();
+            state.churu = 1;
+            updateHud();
+            showToast('따뜻한 기적 // 츄르 +1', '길가던 고양이가 츄르를 떨어뜨리고 갔다! 다시 힘내자!');
+            startDialogue([
+              { speaker: '시스템', portrait: 'SYS', text: '힘이 빠져 주저앉으려던 순간, 길가던 다정한 고양이가 다가와 츄르 1개를 슬쩍 떨어뜨리고 갔다!' },
+              { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '고마워...! 덕분에 다시 기운이 났어! 포기하지 않고 한 번 더 도전해보자!' }
+            ], () => {
+              openMinigame(mgType);
+            });
+          }, 300);
+        } else {
+          showToast('아쉽다! // 츄르 1개 소모', `남은 츄르: ${state.churu}개 — 다시 한 번 도전해보자!`);
+          startDialogue([
+            { speaker: `${pName} (삼색 고양이)`, portrait: 'CAT', text: '으앗, 조금만 더 하면 됐는데! 츄르를 먹고 기운을 차려서 다시 해보자!' }
+          ], () => {
+            openMinigame(mgType);
+          });
+        }
+      }
+    }
+
+    // =========================================================================
+    // 7. 입력 이벤트 처리 & 버튼 바인딩
+    // =========================================================================
+    let isStartingGame = false;
+    function startGame(e) {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      if (isStartingGame || state.screen !== 'TITLE') return;
+      isStartingGame = true;
+
+      initAudio();
+      const inputEl = document.getElementById('playerNameInput');
+      const rawName = inputEl ? inputEl.value.trim() : '';
+      state.playerName = rawName || '홍길동';
+
+      document.getElementById('timeAttackModal').classList.add('hidden');
+      document.getElementById('titleScreen').classList.add('hidden');
+      document.getElementById('mobileControls').classList.remove('hidden');
+      state.churu = 2;
+      bootGameCanvas();
+      setupHouseScene();
+
+      setTimeout(() => {
+        isStartingGame = false;
+      }, 300);
+    }
+
+    function resetFullGame(e) {
+      if (e) e.preventDefault();
+      clearInterval(mgInterval);
+      clearInterval(mgCountdownTimer);
+      endingSleepAlpha = 0;
+      endingEyelidClose = 0;
+      endingFadingToDark = false;
+      document.getElementById('endingModal').classList.add('hidden');
+      hideMinigameModal();
+      document.getElementById('timeAttackModal').classList.add('hidden');
+      document.getElementById('dialogueBox').classList.add('hidden');
+      document.getElementById('hudLayer').classList.add('hidden');
+      document.getElementById('mobileControls').classList.add('hidden');
+      document.getElementById('mobileInteractBtn').classList.add('hidden');
+
+      state.screen = 'TITLE';
+      state.churu = 2;
+      state.cameraX = 0;
+      state.player.x = 160;
+      state.player.facing = 1;
+      state.player.form = 'CAT';
+      state.player.animFrame = 0;
+      state.keys.left = false;
+      state.keys.right = false;
+      state.dialogueQueue = [];
+      state.dialogueCallback = null;
+      state.activeDialogue = null;
+      state.houseExamined = { tower: false, bowl: false, toy: false };
+      state.alleyTalked = { abandoned: false, runaway: false, kitten: false };
+      state.iceSlipCleared = false;
+      state.scratchDodgeCleared = false;
+      state.dogChaseCleared = false;
+      state.minigame.active = false;
+      state.minigame.countingDown = false;
+      state.minigame.isTimeAttack = false;
+
+      currentBgmTrack = null;
+      stopSynthBgm();
+      stopAllCustomAudio();
+
+      syncTitleTimeAttackButton();
+      document.getElementById('titleScreen').classList.remove('hidden');
+    }
+
+    syncTitleTimeAttackButton();
+
+    document.querySelectorAll('.gender-select-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const chosen = btn.getAttribute('data-gender') || 'female';
+        state.gender = chosen;
+        document.querySelectorAll('.gender-select-btn').forEach(b => {
+          const active = b.getAttribute('data-gender') === chosen;
+          b.classList.toggle('border-amber-400', active);
+          b.classList.toggle('bg-amber-500/20', active);
+          b.classList.toggle('text-amber-200', active);
+          b.classList.toggle('border-slate-700', !active);
+          b.classList.toggle('bg-slate-950', !active);
+          b.classList.toggle('text-slate-300', !active);
+        });
+      });
+    });
+
+    const startBtnEl = document.getElementById('startGameBtn');
+    startBtnEl.addEventListener('click', startGame);
+    startBtnEl.addEventListener('touchend', startGame, { passive: false });
+
+    document.getElementById('openTimeAttackBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      initAudio();
+      const inputEl = document.getElementById('playerNameInput');
+      if (inputEl && inputEl.value.trim()) {
+        state.playerName = inputEl.value.trim();
+      }
+      renderTimeAttackModal();
+      document.getElementById('timeAttackModal').classList.remove('hidden');
+    });
+
+    document.getElementById('closeTimeAttackBtn').addEventListener('click', () => {
+      document.getElementById('timeAttackModal').classList.add('hidden');
+    });
+
+    document.getElementById('mgAbortTimeAttackBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      abortTimeAttackMinigame();
+    });
+
+    document.getElementById('playerNameInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        startGame(e);
+      }
+    });
+
+    document.getElementById('dialogueBox').addEventListener('click', () => advanceDialogue());
+    document.getElementById('mobileInteractBtn').addEventListener('click', () => triggerInteraction());
+    document.getElementById('minigameTouchArea').addEventListener('click', () => handleMinigameMainTap());
+    document.getElementById('mgLeftBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      handleMinigameDirection('LEFT');
+    });
+    document.getElementById('mgRightBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      handleMinigameDirection('RIGHT');
+    });
+    document.getElementById('restartGameBtn').addEventListener('click', resetFullGame);
+    document.getElementById('soundToggleBtn').addEventListener('click', () => toggleSound());
+
+    // BGM 설정 모달 및 개별 MP3 업로드
+    document.getElementById('openBgmModalBtn').addEventListener('click', () => {
+      initAudio();
+      document.getElementById('bgmModal').classList.remove('hidden');
+    });
+    document.getElementById('closeBgmModalBtn').addEventListener('click', () => {
+      document.getElementById('bgmModal').classList.add('hidden');
+    });
+    document.querySelectorAll('.bgm-file-input').forEach(inp => {
+      inp.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        const track = e.target.getAttribute('data-track');
+        if (file && track) {
+          const url = URL.createObjectURL(file);
+          customBgmUrls[track] = url;
+          customAudioElements[track].src = url;
+          const statusEl = document.getElementById(`bgmStatus_${track}`);
+          if (statusEl) statusEl.textContent = `연결됨: ${file.name}`;
+          if (currentBgmTrack === track) {
+            playBgmTrack(track, true);
+          }
+          showToast('BGM 연결 완료', `${file.name} 파일이 설정되었습니다.`);
+        }
+      });
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (state.minigame.active) {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          handleMinigameMainTap();
+        } else if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+          e.preventDefault();
+          handleMinigameDirection('LEFT');
+        } else if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+          e.preventDefault();
+          handleMinigameDirection('RIGHT');
+        }
+        return;
+      }
+
+      if (state.screen === 'TITLE') {
+        if (e.code === 'Enter') {
+          startGame(e);
+        }
+        return;
+      }
+
+      if (state.activeDialogue) {
+        if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          advanceDialogue();
+        }
+        return;
+      }
+
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') state.keys.left = true;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') state.keys.right = true;
+      if (e.code === 'KeyE' || e.code === 'Space') {
+        e.preventDefault();
+        triggerInteraction();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') state.keys.left = false;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') state.keys.right = false;
+    });
+
+    function bindHoldButton(btnId, dirKey) {
+      const btn = document.getElementById(btnId);
+      const start = (e) => { e.preventDefault(); initAudio(); state.keys[dirKey] = true; };
+      const end = (e) => { e.preventDefault(); state.keys[dirKey] = false; };
+      btn.addEventListener('touchstart', start, { passive: false });
+      btn.addEventListener('touchend', end, { passive: false });
+      btn.addEventListener('touchcancel', end, { passive: false });
+      btn.addEventListener('mousedown', start);
+      btn.addEventListener('mouseup', end);
+      btn.addEventListener('mouseleave', end);
+    }
+    bindHoldButton('btnLeft', 'left');
+    bindHoldButton('btnRight', 'right');
+
+    canvas.addEventListener('pointerdown', (e) => {
+      initAudio();
+      if (state.activeDialogue || state.minigame.active) return;
+      if (!['HOUSE', 'ALLEY', 'HUMAN_ROOM', 'SHELTER'].includes(state.screen)) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left + state.cameraX;
+      const clickY = e.clientY - rect.top;
+      const groundY = viewH * 0.78;
+
+      if (clickY > groundY - 220 && clickY < groundY + 60) {
+        for (const obj of state.interactables) {
+          if (Math.abs(clickX - obj.x) <= obj.width * 0.85) {
+            if (Math.abs(state.player.x - obj.x) <= 135) {
+              obj.onInteract();
+            } else {
+              showToast('안내', `[${obj.name}] 쪽으로 조금 더 가까이 다가가서 터치해보자!`);
+            }
+            return;
+          }
+        }
+      }
+    });
+
+    function getNearestInteractable() {
+      let nearest = null;
+      let minDist = 115;
+      for (const obj of state.interactables) {
+        const dist = Math.abs(state.player.x - obj.x);
+        if (dist <= minDist) {
+          minDist = dist;
+          nearest = obj;
+        }
+      }
+      return nearest;
+    }
+
+    function triggerInteraction() {
+      if (state.activeDialogue || state.minigame.active) return;
+      const target = getNearestInteractable();
+      if (target && target.onInteract) {
+        target.onInteract();
+      }
+    }
+
+    // =========================================================================
+    // 8. 메인 게임 업데이트 & 월드 렌더링 루프
+    // =========================================================================
+    function update() {
+      state.time++;
+
+      for (const p of state.particles) {
+        p.y += p.speedY;
+        p.x += p.speedX;
+        if (p.y > viewH) {
+          p.y = -10;
+          p.x = Math.random() * Math.max(viewW, state.worldWidth);
+        }
+      }
+
+      if (!['HOUSE', 'ALLEY', 'HUMAN_ROOM', 'SHELTER'].includes(state.screen)) return;
+      if (state.activeDialogue || state.minigame.active) return;
+
+      const speed = state.player.form === 'CAT' ? 4.4 : 4.0;
+      const isSnowGround = state.screen === 'ALLEY';
+      if (state.keys.left) {
+        state.player.x -= speed;
+        state.player.facing = -1;
+        state.player.animFrame++;
+        sfxFootstep(isSnowGround);
+      } else if (state.keys.right) {
+        state.player.x += speed;
+        state.player.facing = 1;
+        state.player.animFrame++;
+        sfxFootstep(isSnowGround);
+      } else {
+        state.player.animFrame = 0;
+      }
+
+      state.player.x = Math.max(60, Math.min(state.worldWidth - 60, state.player.x));
+
+      const targetCam = Math.max(0, Math.min(state.worldWidth - viewW, state.player.x - viewW * 0.42));
+      state.cameraX += (targetCam - state.cameraX) * 0.12;
+
+      for (const item of state.churuItems) {
+        if (!item.collected && Math.abs(state.player.x - item.x) < 48) {
+          item.collected = true;
+          state.churu++;
+          updateHud();
+          sfxChuru();
+          showToast('아이템 획득 // 츄르 +1', '달콤한 츄르를 발견했다! (미니게임 실패 시 보호막 역할)');
+        }
+      }
+
+      if (state.screen === 'ALLEY') {
+        if (!state.iceSlipCleared && state.player.x >= 1060) {
+          state.keys.left = false;
+          state.keys.right = false;
+          triggerIceSlipIntro();
+        } else if (!state.scratchDodgeCleared && state.player.x >= 1940) {
+          state.keys.left = false;
+          state.keys.right = false;
+          triggerScratchDodgeIntro();
+        } else if (!state.dogChaseCleared && state.player.x >= 2900) {
+          state.keys.left = false;
+          state.keys.right = false;
+          triggerDogChaseIntro();
+        }
+      }
+
+      const near = getNearestInteractable();
+      const mBtn = document.getElementById('mobileInteractBtn');
+      if (near) {
+        mBtn.classList.remove('hidden');
+      } else {
+        mBtn.classList.add('hidden');
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, viewW, viewH);
+      const groundY = Math.round(viewH * 0.78);
+
+      if (state.screen === 'TITLE' || state.screen === 'HOUSE' || state.screen === 'HUMAN_ROOM') {
+        drawCozyHouseBackground(groundY);
+      } else if (state.screen === 'ALLEY') {
+        drawWinterAlleyBackground(groundY);
+      } else if (state.screen === 'FLASHBACK') {
+        drawFlashbackBackground(groundY);
+      } else if (state.screen === 'SHELTER') {
+        drawShelterBackground(groundY);
+      } else if (state.screen === 'REUNION' || state.screen === 'ENDING') {
+        drawReunionBackground(groundY);
+      }
+
+      if (['HOUSE', 'ALLEY', 'HUMAN_ROOM', 'SHELTER'].includes(state.screen)) {
+        ctx.save();
+        ctx.translate(-Math.round(state.cameraX), 0);
+
+        for (const item of state.churuItems) {
+          if (!item.collected) {
+            drawChuruPickup(ctx, item.x, groundY, state.time);
+          }
+        }
+
+        drawSceneEntities(groundY);
+
+        if (state.player.form === 'CAT') {
+          drawCalicoCat(ctx, state.player.x, groundY, 3.2, state.player.facing, state.player.animFrame, 1);
+        } else {
+          drawHumanProtagonist(ctx, state.player.x, groundY, 3.2, state.player.facing, state.player.animFrame);
+        }
+
+        const near = getNearestInteractable();
+        if (near && !state.activeDialogue && !state.minigame.active) {
+          drawInteractPrompt(near.x, groundY - 125, near.name);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function drawCozyHouseBackground(groundY) {
+      const bg = ctx.createLinearGradient(0, 0, 0, groundY);
+      bg.addColorStop(0, '#26140e');
+      bg.addColorStop(1, '#482819');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, viewW, groundY);
+
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(0, groundY, viewW, viewH - groundY);
+      ctx.fillStyle = '#3e2412';
+      ctx.fillRect(0, groundY, viewW, 6);
+
+      ctx.save();
+      ctx.translate(-Math.round(state.cameraX * 0.85), 0);
+
+      [220, 680].forEach(wx => {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(wx, groundY - 230, 140, 120);
+        ctx.fillStyle = '#e0f2fe';
+        for (let i = 0; i < 14; i++) {
+          const sx = wx + 10 + ((i * 29 + state.time * 0.3) % 120);
+          const sy = groundY - 220 + ((i * 23 + state.time * 0.8) % 105);
+          ctx.fillRect(sx, sy, 4, 4);
+        }
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(wx, groundY - 230, 140, 120);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(wx + 67, groundY - 230, 6, 120);
+        ctx.fillRect(wx, groundY - 173, 140, 6);
+      });
+
+      const fx = 930;
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(fx, groundY - 135, 110, 135);
+      ctx.fillStyle = '#450a0a';
+      ctx.fillRect(fx + 22, groundY - 85, 66, 85);
+      const fireFlicker = Math.sin(state.time * 0.25) * 4;
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(fx + 35, groundY - 40 - fireFlicker, 40, 40 + fireFlicker);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(fx + 44, groundY - 26 - fireFlicker * 0.5, 22, 26 + fireFlicker * 0.5);
+
+      const tx = 455;
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(tx - 10, groundY - 30, 20, 30);
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.moveTo(tx, groundY - 190);
+      ctx.lineTo(tx - 58, groundY - 30);
+      ctx.lineTo(tx + 58, groundY - 30);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#166534';
+      ctx.beginPath();
+      ctx.moveTo(tx, groundY - 210);
+      ctx.lineTo(tx - 44, groundY - 95);
+      ctx.lineTo(tx + 44, groundY - 95);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(tx - 7, groundY - 222, 14, 14);
+      const blink = Math.floor(state.time / 20) % 2 === 0;
+      ctx.fillStyle = blink ? '#f43f5e' : '#fde047';
+      ctx.fillRect(tx - 20, groundY - 130, 7, 7);
+      ctx.fillRect(tx + 16, groundY - 110, 7, 7);
+      ctx.fillStyle = blink ? '#22d3ee' : '#fb923c';
+      ctx.fillRect(tx - 28, groundY - 65, 7, 7);
+      ctx.fillRect(tx + 22, groundY - 60, 7, 7);
+
+      for (let gx = 80; gx < 1150; gx += 45) {
+        ctx.fillStyle = (gx / 45) % 2 === 0 ? '#fbbf24' : '#f43f5e';
+        ctx.fillRect(gx, 42 + Math.sin(gx * 0.05) * 8, 6, 8);
+      }
+
+      ctx.restore();
+    }
+
+    function drawWinterAlleyBackground(groundY) {
+      const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+      sky.addColorStop(0, '#070b14');
+      sky.addColorStop(1, '#1e293b');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, viewW, groundY);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, groundY, viewW, viewH - groundY);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, groundY, viewW, 10);
+
+      ctx.save();
+      ctx.translate(-Math.round(state.cameraX), 0);
+
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, groundY - 145, state.worldWidth, 145);
+      ctx.fillStyle = '#1e293b';
+      for (let bx = 0; bx < state.worldWidth; bx += 60) {
+        ctx.fillRect(bx, groundY - 145, 3, 145);
+      }
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, groundY - 157, state.worldWidth, 14);
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(0, groundY - 145, state.worldWidth, 4);
+
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.58)';
+      ctx.fillRect(1010, groundY, 260, 12);
+
+      [340, 880, 1700, 2220, 2700].forEach(tx => {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(tx, groundY - 34, 34, 34);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(tx + 24, groundY - 26, 26, 26);
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(tx + 4, groundY - 36, 24, 4);
+      });
+
+      const bx = 1710;
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(bx, groundY - 175, 165, 32);
+      ctx.fillStyle = '#fef3c7';
+      for (let s = 0; s < 165; s += 32) {
+        ctx.fillRect(bx + s, groundY - 175, 16, 32);
+      }
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(bx + 10, groundY - 143, 10, 143);
+      ctx.fillRect(bx + 145, groundY - 143, 10, 143);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(bx + 5, groundY - 75, 155, 75);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(bx + 35, groundY - 135, 95, 28);
+      ctx.fillStyle = '#78350f';
+      ctx.font = 'bold 16px DungGeunMo, monospace';
+      ctx.fillText('따끈 붕어빵', bx + 42, groundY - 115);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      const steamOffset = (state.time * 0.6) % 25;
+      ctx.fillRect(bx + 55, groundY - 90 - steamOffset, 8, 12);
+      ctx.fillRect(bx + 95, groundY - 95 - steamOffset, 8, 12);
+
+      [260, 960, 1620, 2280, 2940, 3420].forEach((lx, idx) => {
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(lx - 4, groundY - 230, 8, 230);
+        ctx.fillRect(lx - 18, groundY - 234, 36, 8);
+
+        const flicker = ((idx === 1 || idx === 3) && Math.sin(state.time * 0.35) > 0.75) ? 0.25 : 1;
+        ctx.fillStyle = `rgba(254, 240, 138, ${0.9 * flicker})`;
+        ctx.fillRect(lx - 12, groundY - 226, 24, 10);
+
+        const lightGrad = ctx.createRadialGradient(lx, groundY - 210, 5, lx, groundY - 110, 150);
+        lightGrad.addColorStop(0, `rgba(253, 224, 71, ${0.28 * flicker})`);
+        lightGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = lightGrad;
+        ctx.beginPath();
+        ctx.moveTo(lx - 20, groundY - 220);
+        ctx.lineTo(lx + 20, groundY - 220);
+        ctx.lineTo(lx + 130, groundY);
+        ctx.lineTo(lx - 130, groundY);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      ctx.restore();
+
+      for (const p of state.particles) {
+        ctx.fillStyle = `rgba(241, 245, 249, ${p.alpha})`;
+        ctx.fillRect(p.x % viewW, p.y, p.size, p.size);
+      }
+    }
+
+    function drawFlashbackBackground(groundY) {
+      const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+      grad.addColorStop(0, '#090e1a');
+      grad.addColorStop(0.6, '#1e1b4b');
+      grad.addColorStop(1, '#312e81');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      ctx.fillStyle = 'rgba(199, 210, 254, 0.18)';
+      ctx.fillRect(0, groundY, viewW, viewH - groundY);
+
+      drawGhostCat(ctx, viewW * 0.38, groundY, 3.4, 1, state.time);
+      drawCatGod(ctx, viewW * 0.62, groundY, state.time);
+    }
+
+    function drawShelterBackground(groundY) {
+      const bg = ctx.createLinearGradient(0, 0, 0, groundY);
+      bg.addColorStop(0, '#fef3c7');
+      bg.addColorStop(1, '#fde68a');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, viewW, groundY);
+
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(0, groundY, viewW, viewH - groundY);
+
+      ctx.save();
+      ctx.translate(-Math.round(state.cameraX), 0);
+
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(250, groundY - 220, 320, 56);
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(258, groundY - 212, 304, 40);
+      ctx.fillStyle = '#78350f';
+      ctx.font = 'bold 20px DungGeunMo, monospace';
+      ctx.fillText('♥ 포근한 유기묘 센터 ♥', 292, groundY - 185);
+
+      [460, 730, 980].forEach((cx, i) => {
+        ctx.fillStyle = i === 0 ? '#f43f5e' : i === 1 ? '#22d3ee' : '#fbbf24';
+        ctx.fillRect(cx - 32, groundY - 14, 64, 14);
+      });
+
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(1140, groundY - 240, 140, 150);
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(1140, groundY - 240, 140, 150);
+
+      ctx.restore();
+    }
+
+    function drawReunionBackground(groundY) {
+      const isFemale = state.gender === 'female';
+      const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+      if (isFemale) {
+        grad.addColorStop(0, '#1e1b4b');
+        grad.addColorStop(0.5, '#7c2d12');
+        grad.addColorStop(1, '#fbbf24');
+      } else {
+        grad.addColorStop(0, '#0f172a');
+        grad.addColorStop(0.5, '#1e3a8a');
+        grad.addColorStop(1, '#7dd3fc');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      ctx.fillStyle = isFemale ? '#fef3c7' : '#e0f2fe';
+      ctx.fillRect(0, groundY, viewW, viewH - groundY);
+
+      drawReunionHugCutscene(ctx, viewW * 0.5, groundY, state.time);
+
+      for (const p of state.particles) {
+        ctx.fillStyle = `rgba(255, 251, 235, ${p.alpha})`;
+        ctx.fillRect(p.x % viewW, p.y, p.size, p.size);
+      }
+
+      if (endingEyelidClose > 0) {
+        const lidH = Math.round((viewH * 0.52) * endingEyelidClose);
+        ctx.fillStyle = '#050811';
+        ctx.fillRect(0, 0, viewW, lidH);
+        ctx.fillRect(0, viewH - lidH, viewW, lidH);
+      }
+      if (endingSleepAlpha > 0) {
+        ctx.fillStyle = `rgba(4, 7, 15, ${endingSleepAlpha * 0.96})`;
+        ctx.fillRect(0, 0, viewW, viewH);
+      }
+    }
+
+    function drawSceneEntities(groundY) {
+      if (state.screen === 'HOUSE') {
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(298, groundY - 140, 14, 140);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(275, groundY - 145, 65, 12);
+        ctx.fillRect(280, groundY - 85, 55, 10);
+        ctx.fillRect(270, groundY - 15, 75, 15);
+
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillRect(542, groundY - 16, 36, 16);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(546, groundY - 20, 28, 5);
+
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(775, groundY - 8, 35, 5);
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(805, groundY - 16, 14, 12);
+
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(1080, groundY - 195, 85, 195);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(1088, groundY - 187, 69, 187);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(1096, groundY - 95, 10, 10);
+      } else if (state.screen === 'ALLEY') {
+        drawStrayCat(ctx, 640, groundY, 'abandoned', state.time);
+        drawStrayCat(ctx, 1520, groundY, 'runaway', state.time);
+        drawStrayCat(ctx, 2400, groundY, 'kitten', state.time);
+        drawGhostCat(ctx, 3420, groundY, 3.2, -1, state.time);
+      } else if (state.screen === 'HUMAN_ROOM') {
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(495, groundY - 55, 50, 55);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(508, groundY - 80, 24, 25);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(885, groundY - 190, 75, 190);
+      } else if (state.screen === 'SHELTER') {
+        drawStrayCat(ctx, 460, groundY - 12, 'abandoned', state.time);
+        drawStrayCat(ctx, 730, groundY - 12, 'runaway', state.time);
+        drawStrayCat(ctx, 980, groundY - 12, 'kitten', state.time);
+      }
+    }
+
+    function drawInteractPrompt(x, y, label) {
+      ctx.save();
+      const bob = Math.sin(state.time * 0.1) * 4;
+      const boxW = Math.max(120, label.length * 14 + 44);
+      const bx = Math.round(x - boxW / 2);
+      const by = Math.round(y + bob);
+
+      ctx.fillStyle = 'rgba(9, 14, 26, 0.94)';
+      ctx.fillRect(bx, by, boxW, 34);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, boxW, 34);
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 13px DungGeunMo, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`[E / 터치] ${label}`, x, by + 22);
+      ctx.restore();
+    }
+
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function bootGameCanvas() {
+      resizeCanvas();
+      if (!window._winterSleepLoopStarted) {
+        window._winterSleepLoopStarted = true;
+        gameLoop();
+      }
+    }
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      bootGameCanvas();
+    } else {
+      window.addEventListener('DOMContentLoaded', bootGameCanvas);
+      window.addEventListener('load', bootGameCanvas);
+    }
+  </script>
+</body>
+</html>
