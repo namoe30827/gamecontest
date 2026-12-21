@@ -407,6 +407,39 @@
     </button>
   </div>
 
+  <!-- 미니게임 시작 전 튜토리얼 / 설명 창 모달 (z-[65]로 최상위 보장) -->
+  <div id="mgTutorialModal" class="hidden fixed inset-0 z-[65] bg-slate-950/90 flex items-center justify-center p-4 pointer-events-auto">
+    <div class="sanabi-panel w-full max-w-md p-5 sm:p-6 rounded-sm text-left animate-float-up">
+      <div class="flex items-center justify-between border-b border-cyan-500/40 pb-2 mb-3">
+        <span id="mgTutTag" class="text-xs text-cyan-300 tracking-widest">MINI-GAME // 01</span>
+        <span class="text-[11px] px-2 py-0.5 bg-amber-500/20 border border-amber-400/70 text-amber-200 rounded-sm font-bold">TUTORIAL</span>
+      </div>
+
+      <h2 id="mgTutTitle" class="text-xl sm:text-2xl font-bold text-white mb-2">무거운 현관문 밀어 열기</h2>
+
+      <div class="bg-slate-900/95 border border-cyan-500/40 p-3 rounded-sm mb-3 space-y-1.5 text-xs sm:text-sm">
+        <div class="text-cyan-300 font-bold tracking-wider">▶ 조작 방법</div>
+        <div id="mgTutPcCtrl" class="text-slate-100">• PC : <span class="text-amber-300 font-bold">Space</span> 연타</div>
+        <div id="mgTutMobileCtrl" class="text-slate-100">• 모바일 : <span class="text-amber-300 font-bold">화면</span>을 빠르게 터치 연타</div>
+      </div>
+
+      <div class="bg-amber-500/10 border border-amber-400/60 p-3 rounded-sm mb-4">
+        <div class="text-xs text-amber-300 font-bold tracking-wider mb-1">★ 클리어 목표 & 팁</div>
+        <p id="mgTutTip" class="text-xs sm:text-sm text-amber-50 leading-relaxed break-keep">
+          제한 시간 안에 게이지 100% 달성! 스페이스바 또는 화면을 빠르게 연타하세요.
+        </p>
+      </div>
+
+      <button
+        id="mgTutorialStartBtn"
+        type="button"
+        class="sanabi-btn-warm w-full py-3 text-base sm:text-lg font-bold text-amber-200 tracking-wider rounded-sm active:scale-95 touch-manipulation"
+      >
+        ▶ 확인 · 게임 시작!
+      </button>
+    </div>
+  </div>
+
   <!-- 게임 화면 안의 또다른 창: 4종 미니게임 팝업 모달 (z-[60]으로 타임어택/오버레이 위 최상위 보장) -->
   <div id="minigameModal" class="hidden fixed inset-0 z-[60] bg-slate-950/88 flex items-center justify-center p-4 pointer-events-auto">
     <div id="minigameTouchArea" class="sanabi-panel w-full max-w-md p-5 sm:p-6 rounded-sm text-center cursor-pointer transition-transform touch-manipulation pointer-events-auto">
@@ -497,22 +530,34 @@
       DOOR: {
         code: '01',
         title: '무거운 현관문 밀어 열기',
-        desc: '연타로 무거운 현관문을 밀어 여는 최단 시간 기록 대결'
+        desc: '연타로 무거운 현관문을 밀어 여는 최단 시간 기록 대결',
+        pcCtrl: 'Space 키를 빠르게 연타',
+        mobileCtrl: '미니게임 창 화면을 빠르게 터치 연타',
+        tip: '제한 시간 안에 게이지 100% 달성! 스페이스바 또는 화면을 빠르게 연타하세요.'
       },
       SLIP: {
         code: '02',
         title: '빙판길 미끄러지지 않기',
-        desc: '미끄러운 빙판 위에서 중심을 잡고 완주하는 최단 시간 대결'
+        desc: '미끄러운 빙판 위에서 중심을 잡고 완주하는 최단 시간 대결',
+        pcCtrl: 'A / D 또는 ← / → 방향키로 중심 잡기',
+        mobileCtrl: '하단의 ◀ 왼쪽 / 오른쪽 ▶ 버튼 터치',
+        tip: '좌우 버튼(A/D 또는 ◀/▶)으로 노란 마커를 초록 안전 구역 안에 유지해 게이지를 채우세요! 양 끝에 닿으면 실패!'
       },
       SCRATCH: {
         code: '03',
         title: '고양이 할퀴기 피하기',
-        desc: '4라운드 영역 고양이의 할퀴기를 빠르게 회피하는 시간 대결'
+        desc: '4라운드 영역 고양이의 할퀴기를 빠르게 회피하는 시간 대결',
+        pcCtrl: 'A / D 또는 ← / → 방향키로 회피',
+        mobileCtrl: '하단의 ◀ 왼쪽 / 오른쪽 ▶ 버튼 터치',
+        tip: '붉은 경고(! 할퀴기 경고 !)가 뜬 방향의 반대쪽으로 재빨리 피하세요! 총 4회 회피하면 성공!'
       },
       DOGS: {
         code: '04',
         title: '골목 강아지들로부터 도망치기',
-        desc: '사나운 골목 강아지들을 연타 질주로 따돌리는 최단 시간 대결'
+        desc: '사나운 골목 강아지들을 연타 질주로 따돌리는 최단 시간 대결',
+        pcCtrl: 'Space 키를 전력으로 연타',
+        mobileCtrl: '미니게임 창 화면을 전력으로 터치 연타',
+        tip: '사나운 강아지들이 쫓아옵니다! 스페이스바 또는 화면을 전력으로 연타해 게이지를 100%까지 채우세요!'
       }
     };
 
@@ -1880,8 +1925,49 @@
     let mgInterval = null;
     let mgCountdownTimer = null;
     let mgActiveStartTime = 0;
+    let pendingMinigameStart = null;
 
     function openMinigame(type, options = {}) {
+      const isTimeAttack = Boolean(options.isTimeAttack);
+      clearInterval(mgCountdownTimer);
+      clearInterval(mgInterval);
+
+      const meta = MINIGAME_META[type];
+      pendingMinigameStart = { type, isTimeAttack };
+
+      document.getElementById('mobileControls').classList.add('hidden');
+      document.getElementById('dialogueBox').classList.add('hidden');
+      document.getElementById('timeAttackModal').classList.add('hidden');
+      document.getElementById('titleScreen').classList.add('hidden');
+      hideMinigameModal();
+
+      document.getElementById('mgTutTag').textContent = isTimeAttack
+        ? `TIME ATTACK // ${meta.code}`
+        : `MINI-GAME // ${meta.code}`;
+      document.getElementById('mgTutTitle').textContent = meta.title;
+      document.getElementById('mgTutPcCtrl').innerHTML = `• PC : <span class="text-amber-300 font-bold">${meta.pcCtrl}</span>`;
+      document.getElementById('mgTutMobileCtrl').innerHTML = `• 모바일 : <span class="text-amber-300 font-bold">${meta.mobileCtrl}</span>`;
+      document.getElementById('mgTutTip').textContent = meta.tip;
+
+      const tutModal = document.getElementById('mgTutorialModal');
+      tutModal.classList.remove('hidden');
+      tutModal.style.display = 'flex';
+    }
+
+    function confirmMinigameTutorial() {
+      if (!pendingMinigameStart) return;
+      const { type, isTimeAttack } = pendingMinigameStart;
+      pendingMinigameStart = null;
+
+      const tutModal = document.getElementById('mgTutorialModal');
+      tutModal.classList.add('hidden');
+      tutModal.style.display = '';
+
+      initAudio();
+      startMinigameNow(type, { isTimeAttack });
+    }
+
+    function startMinigameNow(type, options = {}) {
       const isTimeAttack = Boolean(options.isTimeAttack);
       clearInterval(mgCountdownTimer);
       clearInterval(mgInterval);
@@ -2533,6 +2619,11 @@
 
     document.getElementById('dialogueBox').addEventListener('click', () => advanceDialogue());
     document.getElementById('mobileInteractBtn').addEventListener('click', () => triggerInteraction());
+    document.getElementById('mgTutorialStartBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      confirmMinigameTutorial();
+    });
     document.getElementById('minigameTouchArea').addEventListener('click', () => handleMinigameMainTap());
     document.getElementById('mgLeftBtn').addEventListener('click', (e) => {
       e.stopPropagation();
@@ -2572,6 +2663,14 @@
     });
 
     window.addEventListener('keydown', (e) => {
+      if (pendingMinigameStart) {
+        if (e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          confirmMinigameTutorial();
+        }
+        return;
+      }
+
       if (state.minigame.active) {
         if (e.code === 'Space') {
           e.preventDefault();
